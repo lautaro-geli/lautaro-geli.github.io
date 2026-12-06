@@ -1,0 +1,11 @@
+Fotos de ejemplo para la demo de un alojamiento ficticio (Posada Quebrada).
+Fuente: Pixabay, bajo la Pixabay Content License (uso comercial sin atribución).
+No muestran ningún alojamiento real.
+
+habitacion-matrimonial.jpg    https://pixabay.com/photos/bed-room-bedroom-quilt-sleep-2446534/
+habitacion-twin.jpg           https://pixabay.com/photos/room-hotel-house-bed-pillow-4797443/
+desayuno.jpg                  https://pixabay.com/photos/baked-breads-basket-bread-basket-2313462/
+hornocal.jpg                  https://pixabay.com/photos/hornocal-argentina-rocks-landscape-4747967/
+pucara-tilcara.jpg            https://pixabay.com/photos/tilcara-province-of-jujuy-argentina-1628193/
+siete-colores-purmamarca.jpg  https://pixabay.com/photos/colors-nature-hill-of-seven-colors-2524761/
+salinas-grandes.jpg           https://pixabay.com/photos/salinas-jujuy-puna-darling-salt-455939/
