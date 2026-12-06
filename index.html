@@ -82,10 +82,22 @@ h1 { font-size: clamp(48px, 6.4vw, 82px); line-height: 1; letter-spacing: -.01em
 .chat h2 { font-size: 23px; line-height: 1.15; }
 .chat header p, .chat .letra { font-size: 15px; line-height: 1.4; color: #5C4A2C; }
 .chat .letra { font-size: 14px; }
-.mensajes { display: flex; flex-direction: column; gap: 10px; min-height: 92px; max-height: 360px; overflow-y: auto; overscroll-behavior: contain; }
+.mensajes { display: flex; flex-direction: column; gap: 10px; min-height: 92px; max-height: 360px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #C9A863 transparent; padding-right: 8px; }
+.ventana .mensajes:focus-visible { outline: 2px solid #C9A863; outline-offset: 6px; border-radius: 4px; }
 .msj { max-width: 86%; padding: 12px 16px; font-size: 16px; line-height: 1.4; white-space: pre-line; overflow-wrap: anywhere; }
 .msj.agente { align-self: flex-start; background: #fff; border-radius: 16px 16px 16px 4px; }
 .msj.huesped { align-self: flex-end; background: #2B2E6B; color: #fff; border-radius: 16px 16px 4px 16px; }
+.pagar { display: block; width: 100%; margin-top: 12px; padding: 10px 14px; min-height: 52px; font: inherit; font-weight: 600; line-height: 1.3; text-align: center; border: 0; border-radius: 10px; background: var(--luz); color: var(--noche); cursor: pointer; white-space: normal; }
+.pagar:hover { filter: brightness(1.05); }
+.pagar small { display: block; font-size: 14px; font-weight: 400; }
+.pago { width: min(480px, calc(100vw - 40px)); padding: clamp(22px, 4vw, 34px); border: 10px solid var(--madera-2); background: var(--vela); color: var(--noche); }
+.pago::backdrop { background: rgba(12, 16, 38, .72); }
+.pago h2 { font-size: 28px; margin-bottom: 14px; }
+.pago p { margin-bottom: 14px; }
+.pago .acciones { margin-top: 22px; }
+.pago .boton { border: 0; font-family: inherit; cursor: pointer; min-height: 48px; padding: 0 20px; font-size: 17px; }
+.pago .boton.borde { border: 1.5px solid #8A734A; }
+.pago :focus-visible { outline-color: var(--pared); }
 .aviso { font-size: 15px; line-height: 1.4; color: #5C4A2C; padding: 4px 2px; }
 .aviso a { font-weight: 600; }
 .escribiendo { display: flex; gap: 5px; align-items: center; min-height: 44px; }
@@ -242,7 +254,7 @@ h1 { font-size: clamp(48px, 6.4vw, 82px); line-height: 1; letter-spacing: -.01em
   <div class="caja">
     <h2>Quiénes somos</h2>
     <div>
-      <p>Somos Lautaro Geli e Ilya Ferenz, de Buenos Aires. Empezamos por la Quebrada de Humahuaca, con posadas de 5 habitaciones o más atendidas por sus dueños.</p>
+      <p>Somos Lautaro Geli e Ilya Ferenz, técnicos en computación de Buenos Aires. Empezamos por la Quebrada de Humahuaca, con posadas de 5 habitaciones o más atendidas por sus dueños.</p>
       <p>Si nos escriben, contestamos nosotros.</p>
     </div>
   </div>
@@ -272,6 +284,13 @@ h1 { font-size: clamp(48px, 6.4vw, 82px); line-height: 1; letter-spacing: -.01em
   </div>
 </footer>
 
-<script src="chat.js" defer></script>
+<dialog class="pago" id="pago-demo" aria-labelledby="pago-titulo">
+  <h2 id="pago-titulo">Acá el huésped paga la seña</h2>
+  <p>En el WhatsApp de tu posada, este botón es un link de Mercado Pago: el huésped paga <span id="pago-monto">la seña</span> y la plata entra en la cuenta de ustedes. Cuando la ven, confirman la reserva.</p>
+  <p><strong>Esto es una demostración: no se cobra nada.</strong></p>
+  <form method="dialog" class="acciones"><button class="boton oscuro" autofocus>Seguir probando</button><a class="boton borde" href="https://wa.me/5491133599301?text=Hola%2C%20vi%20la%20p%C3%A1gina%20del%20asistente%20para%20posadas." target="_blank" rel="noopener">Escribirnos por WhatsApp</a></form>
+</dialog>
+
+<script src="chat.js?v=2" defer></script>
 </body>
 </html>

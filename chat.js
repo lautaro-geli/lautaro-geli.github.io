@@ -27,6 +27,34 @@
     return p;
   }
 
+  // El agente marca con [[PAGO:90000]] dónde iría el link de pago. Acá se muestra un botón de demostración, que no cobra.
+  function respuesta(p, texto) {
+    var m = /\[\[\s*PAGO\s*:?([^\]]*)\]\]/i.exec(texto);
+    p.textContent = texto.replace(/\[\[[^\]]*\]\]/g, "").trim();
+    if (m) {
+      var monto = parseInt(m[1].replace(/\D/g, ""), 10);
+      var pesos = monto > 0 ? "$" + monto.toLocaleString("es-AR") : "";
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "pagar";
+      b.textContent = "Pagar la seña con Mercado Pago";
+      var chico = document.createElement("small");
+      chico.textContent = (pesos ? pesos + ", " : "") + "link de demostración";
+      b.appendChild(chico);
+      b.addEventListener("click", function () { abrirPago(pesos); });
+      p.appendChild(b);
+    }
+    log.scrollTop = log.scrollHeight;
+  }
+
+  var pago = document.getElementById("pago-demo");
+  function abrirPago(pesos) {
+    if (!pago || !pago.showModal) { aviso("Es una demostración: acá el huésped pagaría la seña. No se cobra nada."); return; }
+    document.getElementById("pago-monto").textContent = pesos ? "los " + pesos + " de la seña" : "la seña";
+    pago.showModal();
+  }
+  if (pago) pago.addEventListener("click", function (e) { if (e.target === pago) pago.close(); });
+
   function aviso(texto, conWhatsapp) {
     var p = agregar("aviso", texto);
     if (conWhatsapp) {
@@ -102,10 +130,11 @@
         if (!r) return;
         clearTimeout(reloj);
         esperar(false);
-        ultimo = agregar("msj agente", r);
+        ultimo = agregar("msj agente", "");
+        respuesta(ultimo, r);
         if (enviados >= MAX_MENSAJES) cerrarPorTope();
       } else if (d.type === "agent_response_correction" && ultimo) {
-        ultimo.textContent = d.agent_response_correction_event.corrected_agent_response;
+        respuesta(ultimo, d.agent_response_correction_event.corrected_agent_response);
       }
     };
     este.onclose = function () {
