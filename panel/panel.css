@@ -1,0 +1,69 @@
+@font-face{font-family:Asap;src:url(../recursos/asap-400.woff2);font-weight:400;font-display:swap}
+@font-face{font-family:Asap;src:url(../recursos/asap-600.woff2);font-weight:600;font-display:swap}
+@font-face{font-family:Sansita;src:url(../recursos/sansita-700.woff2);font-weight:700;font-display:swap}
+:root{--tinta:#141B3C;--adobe:#38347A;--alba:#FFE3CF;--hoja:#FDFDFF;--renglon:#D3DDF0;--margen:#E0776B;--r:30px;--m:4.6rem}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--alba);color:var(--tinta);font:400 18px/var(--r) Asap,sans-serif}
+h1,h2,h3,p,ul,ol{margin:0;padding:0}
+ul,ol{list-style:none}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--adobe);outline-offset:3px}
+h2:focus{outline:0}
+[hidden]{display:none!important}
+#aviso{background:var(--tinta);color:#fff;padding:.35rem 1.25rem;font-size:17px;line-height:1.4}
+header{padding:1.5rem 1.25rem 1.75rem}
+#posada{font-weight:600}
+h1{font:700 clamp(1.75rem,7vw,2.5rem)/1.18 Sansita,serif;max-width:24ch;margin-top:.35rem;text-wrap:balance}
+
+/* La hoja: renglones y margen. La hora va en el margen. */
+.hoja{position:relative;min-height:60vh;padding:var(--r) 1.25rem calc(var(--r)*2) 0;background-color:var(--hoja);
+  background-image:linear-gradient(to bottom,transparent calc(var(--r) - 1px),var(--renglon) 0);background-size:100% var(--r);background-position:0 -5px}
+.hoja::before{content:"";position:absolute;inset:0 auto 0 var(--m);width:2px;background:var(--margen)}
+.hoja h2{font:700 1.4rem/var(--r) Sansita,serif;padding-left:calc(var(--m) + 1rem);margin-bottom:var(--r)}
+section+section{margin-top:var(--r)}
+.item{position:relative;padding-left:calc(var(--m) + 1rem);margin-bottom:calc(var(--r)*2)}
+.item time{position:absolute;left:0;width:calc(var(--m) - .8rem);text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.item h3{font:600 1.2rem/var(--r) Asap,sans-serif;width:fit-content;background:linear-gradient(var(--tinta),var(--tinta)) no-repeat 0 55%/0 2px;transition:background-size .35s}
+.item.hecha h3{background-size:100% 2px}
+.item p{max-width:58ch}
+.estado{font-weight:600}
+.botones{display:flex;flex-wrap:wrap;gap:12px;margin-top:12px}
+.botones button{min-height:48px;padding:8px 18px;border:2px solid var(--adobe);border-radius:6px;background:var(--hoja);color:var(--adobe);font-weight:600;line-height:1.3}
+.botones .si{background:var(--adobe);color:#fff}
+@media(hover:hover){.botones button:hover{background:var(--tinta);border-color:var(--tinta);color:#fff}}
+.link{display:block;height:48px;margin-top:12px;line-height:var(--r);padding:0;border:0;background:none;text-decoration:underline;text-underline-offset:4px}
+.link[aria-pressed=true]{font-weight:600;text-decoration-thickness:3px}
+
+/* La charla: pantalla completa en el celular */
+#charla{position:fixed;inset:0;z-index:2;display:none;overflow:auto;background:var(--alba)}
+.abierta #charla{display:block}
+.abierta{overflow:hidden}
+.tapa{position:sticky;top:0;background:var(--alba);border-bottom:2px solid var(--tinta);padding:.75rem 1.25rem}
+#volver{min-height:48px;padding:0 1.1rem;border:2px solid var(--tinta);border-radius:6px;background:none;font-weight:600}
+#quien{font:700 1.5rem/1.2 Sansita,serif;margin-top:.6rem}
+#mensajes{padding:1.25rem 1.25rem 3rem}
+#mensajes li{max-width:46ch;margin-bottom:1.1rem;line-height:1.5;overflow-wrap:anywhere}
+#mensajes b{display:block;font-weight:600}
+#mensajes .a{padding-left:1rem;border-left:3px solid var(--adobe)}
+
+dialog{width:min(32rem,calc(100% - 2rem));border:0;border-radius:6px;padding:1.5rem;background:var(--hoja);color:inherit}
+dialog::backdrop{background:rgb(20 27 60/.6)}
+dialog h2{font:700 1.5rem/1.2 Sansita,serif;margin-bottom:.75rem}
+dialog p{line-height:1.5;margin-bottom:.75rem}
+blockquote{margin:0 0 .75rem;padding:1rem;background:var(--alba);line-height:1.5}
+
+@media(min-width:960px){
+  html,body{height:100%}
+  body,.abierta{overflow:auto;display:flex;flex-direction:column}
+  #todo{display:grid;grid-template-columns:minmax(0,1fr) minmax(22rem,36%);flex:1;min-height:0}
+  #cuaderno{overflow:auto;display:flex;flex-direction:column}
+  #cuaderno header{padding:2.25rem 2rem 2rem 0;margin-left:calc(var(--m) + 1rem)}
+  .hoja{flex:1 0 auto}
+  :root{--m:6.5rem}
+  #charla{position:static;display:block;background:var(--alba);border-left:2px solid var(--tinta)}
+  #volver{display:none}
+  .tapa{padding:1.6rem 2rem 1rem}#mensajes{padding:1.5rem 2rem 3rem}
+}
+@media(max-width:350px){:root{--m:4rem}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}

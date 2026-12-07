@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#FFE3CF">
+<title>Anoche en la posada</title>
+<link rel="icon" href="../recursos/icono.svg">
+<link rel="stylesheet" href="panel.css">
+</head>
+<body>
+<p id="aviso">Ejemplo: la posada y los huéspedes son inventados.</p>
+<div id="todo">
+  <main id="cuaderno">
+    <header>
+      <p id="posada"></p>
+      <h1 id="frase" aria-live="polite"></h1>
+    </header>
+    <div class="hoja">
+      <section aria-labelledby="t1"><h2 id="t1">Para decidir</h2><ul id="pendientes"></ul></section>
+      <section aria-labelledby="t2"><h2 id="t2">Ya les contestó el asistente</h2><ul id="resueltas"></ul></section>
+    </div>
+  </main>
+  <aside id="charla" aria-labelledby="quien">
+    <div class="tapa"><button type="button" id="volver">Volver</button><h2 id="quien" tabindex="-1"></h2></div>
+    <ol id="mensajes"></ol>
+  </aside>
+</div>
+<dialog id="dialogo" aria-labelledby="dt"><h2 id="dt"></h2><p id="dp"></p><blockquote id="dq"></blockquote><p id="dn"></p><div class="botones" id="db"></div></dialog>
+<noscript>Para ver el panel hay que tener JavaScript activado.</noscript>
+<script type="module" src="panel.js"></script>
+</body></html>
