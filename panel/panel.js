@@ -10,7 +10,7 @@ const $ = id => document.getElementById(id);
 function el(tag, props = {}, ...hijos) {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(props)) if (k === 'style' || k.includes('-') || k === 'for') e.setAttribute(k, v); else e[k] = v;
-  e.append(...hijos.flat(3).filter(x => x || x === 0)); return e;
+  e.append(...hijos.flat(3).filter(Boolean)); return e;
 }
 const boton = (t, f, className = '') => el('button', { type: 'button', textContent: t, onclick: f, className });
 const pila = x => (x.nombre || 'el huésped').split(' ')[0];
@@ -51,7 +51,7 @@ async function cargar() {
   catch (e) {
     if (e.codigo === 'clave') { guardado.set(null); clave = null; return pedirClave('Esa clave no es. Probá de nuevo.'); }
     D = ejemplo(); real = false;
-    $('aviso').replaceChildren('No pudimos traer tus datos. Esto es un ejemplo, con huéspedes inventados.', boton('Reintentar', cargar));
+    $('aviso').replaceChildren(`No pudimos traer tus datos (${e.message}) Esto es un ejemplo, con huéspedes inventados.`, boton('Reintentar', cargar));
   }
   dibujar();
 }
@@ -228,7 +228,7 @@ function dibujar() {
   const v = VISTAS[location.hash.slice(1)] ? location.hash.slice(1) : 'hoy';
   $('posada').textContent = D.posada;
   for (const a of document.querySelectorAll('nav a')) a.hash === '#' + v ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
-  $('main').replaceChildren(...VISTAS[v]().flat(3).filter(Boolean));
+  $('main').replaceChildren(...[VISTAS[v]()].flat(4).filter(Boolean));
 }
 addEventListener('hashchange', () => { dibujar(); scrollTo(0, 0); });
 cargar();
