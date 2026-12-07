@@ -2,33 +2,33 @@
 <html lang="es-AR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#FFE3CF">
-<title>Anoche en la posada</title>
+<title>Panel de la posada</title>
 <link rel="icon" href="../recursos/icono.svg">
 <link rel="stylesheet" href="panel.css">
 </head>
 <body>
-<p id="aviso">Ejemplo: la posada y los huéspedes son inventados.</p>
-<div id="todo">
-  <main id="cuaderno">
-    <header>
-      <p id="posada"></p>
-      <h1 id="frase" aria-live="polite"></h1>
-    </header>
-    <div class="hoja">
-      <section aria-labelledby="t1"><h2 id="t1">Para decidir</h2><ul id="pendientes"></ul></section>
-      <section aria-labelledby="t2"><h2 id="t2">Ya les contestó el asistente</h2><ul id="resueltas"></ul></section>
-    </div>
-  </main>
-  <aside id="charla" aria-labelledby="quien">
-    <div class="tapa"><button type="button" id="volver">Volver</button><h2 id="quien" tabindex="-1"></h2></div>
-    <ol id="mensajes"></ol>
-  </aside>
+<div id="lado">
+  <p id="posada"></p>
+  <nav aria-label="Secciones">
+    <a href="#hoy">Hoy</a><a href="#calendario">Calendario</a><a href="#consultas">Consultas</a><a href="#asistente">Asistente</a>
+  </nav>
+  <svg class="cerro" viewBox="0 0 240 150" preserveAspectRatio="none" aria-hidden="true">
+    <path fill="#A8452F" d="M0 70 40 38 78 60 130 12 176 52 206 34 240 58V150H0z"/>
+    <path fill="#9A6500" d="M0 94 44 66 84 84 132 46 180 80 240 78V150H0z"/>
+    <path fill="#3F6E5C" d="M0 116 50 94 92 108 138 78 186 106 240 100V150H0z"/>
+    <path fill="#6A4C9C" d="M0 136 56 118 100 130 146 108 194 130 240 122V150H0z"/>
+  </svg>
+</div>
+<div id="cuerpo">
+  <p id="aviso" role="status"></p>
+  <main id="main" tabindex="-1"></main>
 </div>
 <dialog id="dialogo" aria-labelledby="dt"><h2 id="dt"></h2><p id="dp"></p><blockquote id="dq"></blockquote><p id="dn"></p><div class="botones" id="db"></div></dialog>
+<dialog id="charla" aria-labelledby="quien"><div class="tapa"><h2 id="quien"></h2><button type="button" id="cerrar">Cerrar</button></div><ol id="mensajes"></ol></dialog>
 <noscript>Para ver el panel hay que tener JavaScript activado.</noscript>
 <script type="module" src="panel.js"></script>
 </body></html>

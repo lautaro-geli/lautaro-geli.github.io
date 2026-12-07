@@ -1,139 +1,234 @@
-import { EJEMPLO } from './ejemplo.js';
+import { ejemplo } from './ejemplo.js';
 
-const datos = structuredClone(EJEMPLO);
+const SCRIPT = 'https://script.google.com/macros/s/AKfycbzr_w70WwkSGXJ-MvooDX16XMo8DZcD3X-7NuiBIyUhfv6dReFoUoQHnlvFmA61S2OD/exec';
+const TIPOS = { matrimonial: 'Doble matrimonial', twin: 'Doble twin', triple: 'Triple', familiar: 'Familiar' };
+const DIA = 864e5;
+let D, real = false, corrida = 0, busca = '';
+
+/* ---------- utilidades ---------- */
 const $ = id => document.getElementById(id);
-const ancha = matchMedia('(min-width:960px)');
-let abierta = null, ultimoFoco = null;
-
-const NUM = ['ninguna', 'una', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez'];
-const num = n => NUM[n] ?? String(n);
-const reloj = m => { m = (m + 1440) % 1440; return Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0'); };
-const pila = c => c.nombre.split(' ')[0];
-const el = (tag, props = {}, ...hijos) => { const e = Object.assign(document.createElement(tag), props); e.append(...hijos); return e; };
-const boton = (texto, alTocar, clase = '') => el('button', { type: 'button', textContent: texto, className: clase, onclick: alTocar });
-
-function falta(c) {
-  const m = c.vence - datos.ahora;
-  if (m <= 0) return `La pre-reserva venció a las ${reloj(c.vence)}.`;
-  const hs = Math.floor(m / 60), mi = m % 60;
-  const t = [hs && `${hs} ${hs === 1 ? 'hora' : 'horas'}`, mi && `${mi} ${mi === 1 ? 'minuto' : 'minutos'}`].filter(Boolean).join(' y ');
-  return `Guardada hasta las ${reloj(c.vence)}. Vence en ${t}.`;
+function el(tag, props = {}, ...hijos) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) if (k === 'style' || k.includes('-') || k === 'for') e.setAttribute(k, v); else e[k] = v;
+  e.append(...hijos.flat(3).filter(x => x || x === 0)); return e;
 }
+const boton = (t, f, className = '') => el('button', { type: 'button', textContent: t, onclick: f, className });
+const pila = x => (x.nombre || 'el huésped').split(' ')[0];
+const fecha = s => new Date(s + 'T12:00');
+const iso = d => [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(x => String(x).padStart(2, '0')).join('-');
+const hoy = () => iso(new Date(D.ahora));
+const mas = (s, n) => { const d = fecha(s); d.setDate(d.getDate() + n); return iso(d); };
+const f = (d, o) => d.toLocaleDateString('es-AR', o);
+const larga = s => f(fecha(s), { weekday: 'long', day: 'numeric', month: 'long' }).replace(',', '');
+const reloj = ms => { const d = new Date(ms); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
+const plata = n => '$' + Number(n).toLocaleString('es-AR');
+const num = n => ['ninguna', 'una', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez'][n] ?? String(n);
+const mayus = s => s[0].toUpperCase() + s.slice(1);
+const norma = s => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const estadia = r => `del ${r.desde.slice(0, 7) === r.hasta.slice(0, 7) ? f(fecha(r.desde), { weekday: 'long' }) + ' ' + fecha(r.desde).getDate() : larga(r.desde)} al ${larga(r.hasta)}`;
+const etiqueta = t => el('span', { className: 'tipo', style: `--c:var(--${t})`, textContent: TIPOS[t] });
+const guardado = { get: () => { try { return localStorage.getItem('panel-clave'); } catch { return null; } }, set: v => { try { v ? localStorage.setItem('panel-clave', v) : localStorage.removeItem('panel-clave'); } catch {} } };
+let clave = guardado.get();
 
-// Estados: sin estado = pendiente; 'confirmada' y 'liberada' = falta avisarle; 'lista' = terminada.
-const ESTADO = { confirmada: 'Confirmada. Falta avisarle.', liberada: 'Habitación liberada. Falta avisarle.' };
+/* ---------- datos ---------- */
+async function pedir(accion, extra = {}) {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), 45000);
+  try {
+    const r = await fetch(SCRIPT, { method: 'POST', credentials: 'omit', signal: c.signal, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ clave, accion, ...extra }) });
+    const d = await r.json();
+    if (!d.ok) throw Object.assign(Error(d.error || 'No se pudo.'), { codigo: d.codigo });
+    return d;
+  } catch (e) { throw e.codigo || !['AbortError', 'TypeError', 'SyntaxError'].includes(e.name) ? e : Error('No hay conexión. Probá de nuevo en un minuto.'); }
+  finally { clearTimeout(t); }
+}
+const enSerio = (accion, extra) => real ? pedir(accion, extra) : Promise.resolve();
 
-function dibujarItem(c) {
-  const li = el('li', { className: 'item' + (c.estado === 'lista' ? ' hecha' : ''), id: 'c-' + c.id });
-  const time = el('time', { textContent: reloj(c.min) });
-  li.append(time, el('h3', { textContent: c.nombre, tabIndex: -1 }), el('p', { textContent: c.resumen }));
-  const b = el('div', { className: 'botones' });
-  if (c.estado === 'lista') {
-    li.append(el('p', { className: 'estado', textContent: c.final }));
-    if (c.tipo === 'responder') b.append(boton('Todavía no le contesté', () => cambiar(c, undefined)));
+async function cargar() {
+  if (new URLSearchParams(location.search).has('entrar') && !clave) return pedirClave();
+  if (!clave || !new URLSearchParams(location.search).has('entrar')) { D = ejemplo(); real = false; $('aviso').textContent = 'Ejemplo: la posada y los huéspedes son inventados.'; return dibujar(); }
+  $('main').replaceChildren(el('p', { textContent: 'Buscando lo de anoche…' }));
+  try { D = await pedir('datos'); real = true; $('aviso').textContent = ''; }
+  catch (e) {
+    if (e.codigo === 'clave') { guardado.set(null); clave = null; return pedirClave('Esa clave no es. Probá de nuevo.'); }
+    D = ejemplo(); real = false;
+    $('aviso').replaceChildren('No pudimos traer tus datos. Esto es un ejemplo, con huéspedes inventados.', boton('Reintentar', cargar));
   }
-  else if (c.estado) {
-    li.append(el('p', { className: 'estado', textContent: ESTADO[c.estado] }));
-    b.append(boton(`Avisarle a ${pila(c)} por WhatsApp`, () => escribir(c), 'si'), boton('Ya le avisé', () => terminar(c)));
-  } else if (c.tipo === 'pre') {
-    li.append(el('p', { textContent: c.sena }), el('p', { className: 'estado', textContent: falta(c) }));
-    b.append(boton('Confirmar', () => confirmar(c), 'si'), boton('Liberar la habitación', () => liberar(c)));
-  } else if (c.tipo === 'responder') {
-    li.append(el('p', { className: 'estado', textContent: 'Espera que le contestes.' }));
-    b.append(boton(`Escribirle a ${pila(c)}`, () => escribir(c), 'si'), boton('Ya le contesté', () => terminar(c)));
-  }
-  for (const x of b.children) x.setAttribute('aria-label', x.textContent.includes(pila(c)) ? x.textContent : `${x.textContent}, ${c.nombre}`);
-  if (b.children.length) li.append(b);
-  const ver = boton('Ver la charla', () => abrir(c), 'link');
-  ver.dataset.ver = c.id; ver.setAttribute('aria-label', `Ver la charla con ${c.nombre}`);
-  li.append(ver);
-  return li;
-}
-
-function dibujar() {
-  const orden = [...datos.consultas].sort((x, y) => x.min - y.min);
-  const pend = orden.filter(c => c.tipo !== 'resuelta'), n = pend.filter(c => c.estado !== 'lista').length, t = orden.length;
-  $('posada').textContent = datos.posada;
-  const quienes = t === 1 ? 'Anoche escribió una persona.' : `Anoche escribieron ${num(t)} personas.`;
-  $('frase').textContent = n
-    ? `Buen día, ${datos.duena}. ${quienes} ${n === 1 ? 'Una te espera' : num(n)[0].toUpperCase() + num(n).slice(1) + ' te esperan'} a vos.`
-    : `Listo, ${datos.duena}. No queda nadie esperándote.`;
-  $('pendientes').replaceChildren(...pend.map(dibujarItem));
-  $('resueltas').replaceChildren(...orden.filter(c => c.tipo === 'resuelta').map(dibujarItem));
-  marcar();
-}
-
-function cambiar(c, estado) {
-  c.estado = estado;
-  const viejo = $('c-' + c.id);
   dibujar();
-  // El tachado se ve pasar: se dibuja sin tachar y se tacha en el cuadro siguiente.
-  const nuevo = $('c-' + c.id);
-  if (estado === 'lista' && viejo) { nuevo.classList.remove('hecha'); nuevo.offsetWidth; nuevo.classList.add('hecha'); }
-  (nuevo.querySelector('.botones button') ?? nuevo.querySelector('h3')).focus({ preventScroll: true });
+}
+function pedirClave(error) {
+  $('aviso').textContent = error || '';
+  const i = el('input', { id: 'clave', type: 'password', autocomplete: 'current-password', required: true });
+  $('main').replaceChildren(el('h1', { textContent: 'Entrar al panel' }), el('form', { className: 'buscar', onsubmit: e => { e.preventDefault(); clave = i.value.trim(); guardado.set(clave); cargar(); } },
+    el('label', { for: 'clave', textContent: 'Tu clave' }), i, el('div', { className: 'botones' }, el('button', { className: 'si', textContent: 'Entrar' }))));
 }
 
-function terminar(c) {
-  c.final = c.estado === 'confirmada' ? 'Confirmada, y ya le avisaste.' : c.estado === 'liberada' ? 'Habitación liberada, y ya le avisaste.' : 'Ya le contestaste.';
-  cambiar(c, 'lista');
+/* ---------- hoy ---------- */
+function falta(r) {
+  const m = Math.round((r.vence - D.ahora) / 6e4);
+  if (m <= 0) return `La pre-reserva venció ${hoy() === iso(new Date(r.vence)) ? 'hoy' : 'el ' + larga(iso(new Date(r.vence)))} a las ${reloj(r.vence)}.`;
+  const h = Math.floor(m / 60), t = [h && `${h} ${h === 1 ? 'hora' : 'horas'}`, m % 60 && `${m % 60} ${m % 60 === 1 ? 'minuto' : 'minutos'}`].filter(Boolean).join(' y ');
+  return `Guardada hasta las ${reloj(r.vence)}. Vence en ${t}.`;
+}
+const charlaDe = r => D.consultas.find(c => c.id === r.consulta);
+const verCharla = c => c && Object.assign(boton('Ver la charla', () => abrirCharla(c), 'link'), { ariaLabel: `Ver la charla con ${c.nombre || 'sin nombre'}` });
+
+function pendientes() {
+  const avisar = [...D.reservas, ...(D.liberadas ??= [])].filter(r => r.avisar);
+  return [...D.consultas.filter(c => c.tipo === 'responder' && !c.contestada), ...D.reservas.filter(r => r.estado === 'pre' && !r.avisar).sort((a, b) => a.vence - b.vence), ...avisar];
+}
+function filaPendiente(x) {
+  const t = el('div'), b = el('div', { className: 'botones' });
+  t.append(el('h3', { textContent: x.nombre || 'No dijo su nombre' }));
+  if (x.avisar) {
+    t.append(el('p', { className: 'fuerte', textContent: x.avisar === 'confirmada' ? 'Confirmada. Falta avisarle.' : 'Habitación liberada. Falta avisarle.' }), el('p', {}, etiqueta(x.tipo), ' ', mayus(estadia(x))));
+    b.append(...[x.tel && boton('Avisarle por WhatsApp', () => escribir(x), 'si'), boton('Ya le avisé', () => avisado(x))].filter(Boolean));
+  } else if (x.desde) {
+    t.append(el('p', {}, etiqueta(x.tipo), ` ${mayus(estadia(x))}${x.personas ? `, ${x.personas} ${x.personas == 1 ? 'persona' : 'personas'}` : ''}.`), el('p', { textContent: x.sena || 'Antes de confirmar, fijate si entró la seña.' }), el('p', { className: 'fuerte', textContent: falta(x) }));
+    b.append(...[boton('Confirmar', () => confirmar(x), 'si'), boton('Liberar la habitación', () => liberar(x)), verCharla(charlaDe(x))].filter(Boolean));
+  } else {
+    t.append(el('p', { textContent: x.resumen }), el('p', { className: 'fuerte', textContent: 'Espera que le contestes.' }));
+    b.append(...[x.tel && boton('Escribirle', () => escribir(x), 'si'), boton('Ya le contesté', () => contestada(x, true)), verCharla(x)].filter(Boolean));
+  }
+  for (const y of b.children) y.ariaLabel ??= `${y.textContent}, ${x.nombre || 'sin nombre'}`;
+  return el('li', { className: 'fila pend' }, t, b);
+}
+function vistaHoy() {
+  const p = pendientes(), desde = D.ahora - 12 * 36e5, noche = D.consultas.filter(c => c.inicio >= desde), n = noche.length, k = p.length;
+  const frase = `${n === 0 ? 'Anoche no escribió nadie.' : n === 1 ? 'Anoche escribió una persona.' : `Anoche escribieron ${num(n)} personas.`} ${k === 0 ? 'No queda nada por decidir.' : k === 1 ? 'Hay una cosa para decidir.' : `Hay ${num(k)} cosas para decidir.`}`;
+  const gente = (titulo, campo, nada) => { const l = D.reservas.filter(r => r.estado === 'confirmada' && r[campo] === hoy()); return [el('h2', { textContent: titulo }), l.length ? el('ul', { className: 'dos' }, l.map(r => el('li', {}, el('span', { className: 'fuerte', textContent: r.nombre + ' ' }), etiqueta(r.tipo)))) : el('p', { className: 'vacio', textContent: nada })]; };
+  const hechas = [...D.consultas.filter(c => c.contestada), ...D.reservas.filter(r => r.hecha), ...(D.liberadas ?? []).filter(r => r.hecha)];
+  const otras = noche.filter(c => c.tipo === 'resuelta');
+  return [el('h1', { textContent: `${new Date(D.ahora).getHours() < 12 ? 'Buen día' : 'Hola'}, ${D.duena}` }), el('p', { textContent: frase }),
+    el('div', { className: 'hoy' }, el('div', {},
+      el('h2', { textContent: 'Para decidir' }), k ? el('ul', {}, p.map(filaPendiente)) : el('p', { className: 'vacio', textContent: 'Está todo al día.' }),
+      hechas.length && [el('h2', { textContent: 'Ya resolviste' }), el('ul', { className: 'dos' }, hechas.map(x => el('li', {}, el('span', { className: 'fuerte', textContent: (x.nombre || 'Sin nombre') + '. ' }), x.hecha || 'Ya le contestaste.', x.contestada && el('div', { className: 'botones' }, boton('Todavía no le contesté', () => contestada(x, false), 'link')))))],
+      otras.length && [el('h2', { textContent: 'Ya les contestó el asistente' }), otras.map(botonConsulta)]),
+    el('div', { className: 'lado-hoy' }, gente('Llegan hoy', 'desde', 'Hoy no llega nadie.'), gente('Se van hoy', 'hasta', 'Hoy no se va nadie.')))];
 }
 
+/* ---------- acciones ---------- */
 function preguntar({ titulo, texto, cita, nota, botones }) {
   for (const [id, v] of [['dt', titulo], ['dp', texto], ['dq', cita], ['dn', nota]]) { $(id).textContent = v ?? ''; $(id).hidden = !v; }
-  $('db').replaceChildren(...botones.map(([t, f, cl]) => boton(t, () => { $('dialogo').close(); f?.(); }, cl)));
-  $('dialogo').showModal();
+  $('db').replaceChildren(...botones.map(b => b instanceof Node ? b : boton(b[0], () => { $('dialogo').close(); b[1]?.(); }, b[2])));
+  if (!$('dialogo').open) $('dialogo').showModal();
+}
+let ocupado = false;
+async function hacer(accion, extra, despues) {
+  if (ocupado) return; ocupado = true; document.body.ariaBusy = 'true';
+  try { await enSerio(accion, extra); despues(); dibujar(); $('main').focus({ preventScroll: true }); }
+  catch (e) { preguntar({ titulo: 'No se pudo', texto: e.message, nota: 'Actualizá la página para ver cómo quedó.', botones: [['Entendido', null, 'si']] }); }
+  finally { ocupado = false; document.body.ariaBusy = 'false'; }
+}
+const ids = r => ({ id: r.id, tipo: r.tipo });
+const confirmar = r => preguntar({ titulo: `¿Confirmás a ${r.nombre}?`, texto: `${TIPOS[r.tipo]}, ${estadia(r)}. ${r.sena || 'Fijate antes si entró la seña.'}`, nota: 'En el calendario queda ocupada. Después le avisás por WhatsApp.',
+  botones: [['Confirmar', () => hacer('confirmar', ids(r), () => { r.estado = 'confirmada'; r.avisar = 'confirmada'; }), 'si'], ['Todavía no']] });
+const liberar = r => preguntar({ titulo: `¿${pila(r)} ya pagó la seña?`, texto: 'Si liberás la habitación, otra persona la puede reservar y no se puede deshacer. Si no sabés si pagó, fijate antes en tu cuenta.',
+  botones: [['Ya pagó o no sé: dejarla guardada', null, 'si'], ['No pagó: liberar la habitación', () => hacer('liberar', ids(r), () => { D.reservas = D.reservas.filter(x => x !== r); r.avisar = 'liberada'; D.liberadas.push(r); })]] });
+const avisado = r => hacer('avisado', { id: r.id }, () => { r.hecha = r.avisar === 'confirmada' ? 'Confirmada y avisada.' : 'Habitación liberada y avisada.'; r.avisar = null; });
+const contestada = (c, si) => hacer('contestada', { id: c.id, si }, () => { c.contestada = si; });
+
+function escribir(x) {
+  const hola = `Hola ${pila(x)}, soy ${D.duena}, de ${D.posada}.`;
+  const texto = x.avisar === 'confirmada' ? `${hola} Te confirmo la habitación ${TIPOS[x.tipo].toLowerCase()}, ${estadia(x)}. El ingreso es desde las 14. ¡Nos vemos!`
+    : x.avisar ? `${hola} No pudimos mantener la pre-reserva ${estadia(x)}. Si todavía te interesa, escribime y vemos si hay lugar.` : `${hola} Vi tu consulta y te contesto yo.`;
+  const fin = () => x.avisar ? avisado(x) : contestada(x, true);
+  preguntar(real
+    ? { titulo: `Mensaje para ${pila(x)}`, texto: 'Se abre WhatsApp con este mensaje. Lo podés cambiar antes de mandarlo.', cita: texto,
+        botones: [el('a', { className: 'si', href: `https://wa.me/${x.tel}?text=${encodeURIComponent(texto)}`, target: '_blank', rel: 'noopener noreferrer', textContent: 'Abrir WhatsApp' }), ['Ya se lo mandé', fin], ['Volver']] }
+    : { titulo: `Mensaje para ${pila(x)}`, texto: `En tu posada, acá se abre el WhatsApp de ${pila(x)} con este mensaje escrito. Lo podés cambiar antes de mandarlo.`, cita: texto, nota: 'Como esto es un ejemplo, no se manda nada.',
+        botones: [['Hacer de cuenta que lo mandé', fin, 'si'], ['Volver']] });
 }
 
-const confirmar = c => preguntar({
-  titulo: `¿Confirmás a ${c.nombre}?`,
-  texto: `Habitación ${c.habitacion}, ${c.estadia}. ${c.sena}`,
-  nota: 'En el calendario queda ocupada. Después le avisás por WhatsApp.',
-  botones: [['Confirmar', () => cambiar(c, 'confirmada'), 'si'], ['Todavía no']],
-});
-
-const liberar = c => preguntar({
-  titulo: `¿${pila(c)} ya pagó la seña?`,
-  texto: `Si liberás la habitación ${c.habitacion}, otra persona la puede reservar. Si no sabés si pagó, fijate antes en tu cuenta.`,
-  botones: [['Ya pagó o no sé: dejarla guardada', null, 'si'], ['No pagó: liberar la habitación', () => cambiar(c, 'liberada')]],
-});
-
-function mensaje(c) {
-  const hola = `Hola ${pila(c)}, soy ${datos.duena}, de ${datos.posada}.`;
-  if (c.estado === 'confirmada') return `${hola} Te confirmo la habitación ${c.habitacion}, ${c.estadia}. El ingreso es desde las 14. ¡Los esperamos!`;
-  if (c.estado === 'liberada') return `${hola} No pudimos mantener la pre-reserva de la habitación ${c.habitacion}, ${c.estadia}. Si todavía te interesa, escribime y vemos si hay lugar.`;
-  return `${hola} Vi tu consulta de anoche y te contesto yo.`;
-}
-
-const escribir = c => preguntar({
-  titulo: `Mensaje para ${pila(c)}`,
-  texto: `En tu posada, acá se abre el WhatsApp de ${pila(c)} con este mensaje escrito. Lo podés cambiar antes de mandarlo.`,
-  cita: mensaje(c),
-  nota: 'Como esto es un ejemplo, no se manda nada.',
-  botones: [['Hacer de cuenta que lo mandé', () => terminar(c), 'si'], ['Volver']],
-});
-
-// La charla: al lado en la compu, pantalla completa en el celular (el botón Atrás la cierra).
-function mostrar(c) {
-  abierta = c;
-  $('quien').textContent = `La charla con ${c.nombre}`;
-  $('mensajes').replaceChildren(...c.charla.map(([de, t]) => el('li', { className: de }, el('b', { textContent: de === 'h' ? pila(c) : 'El asistente' }), t)));
+/* ---------- charla ---------- */
+async function abrirCharla(c) {
+  $('quien').textContent = c.nombre || 'Sin nombre';
+  const poner = ch => $('mensajes').replaceChildren(...(ch.length ? ch : [['a', 'La charla está vacía.']]).map(([de, t]) => el('li', { className: de }, el('b', { textContent: de === 'h' ? (c.nombre ? pila(c) : 'Huésped') : 'El asistente' }), t)));
+  $('mensajes').replaceChildren(el('li', { textContent: 'Buscando la charla…' }));
+  if (!$('charla').open) { $('charla').showModal(); history.pushState({ charla: 1 }, ''); }
   $('charla').scrollTop = 0;
-  marcar();
+  abrirCharla.id = c.id;
+  try { if (!c.charla) c.charla = (await pedir('charla', { id: c.id })).charla; if (abrirCharla.id === c.id) poner(c.charla); }
+  catch (e) { if (abrirCharla.id === c.id) $('mensajes').replaceChildren(el('li', { textContent: e.message })); }
 }
-function marcar() {
-  for (const b of document.querySelectorAll('[data-ver]')) ancha.matches ? b.setAttribute('aria-pressed', b.dataset.ver === abierta?.id) : b.removeAttribute('aria-pressed');
-}
-function pantalla(si) { document.body.classList.toggle('abierta', si); $('cuaderno').inert = si; }
-function abrir(c) {
-  mostrar(c);
-  if (ancha.matches) return;
-  ultimoFoco = c.id; history.pushState({ charla: true }, ''); pantalla(true); $('quien').focus();
-}
-addEventListener('popstate', () => { if (!document.body.classList.contains('abierta')) return; pantalla(false); document.querySelector(`[data-ver="${ultimoFoco}"]`)?.focus(); });
-$('volver').onclick = () => history.back();
-addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('abierta')) history.back(); });
-ancha.addEventListener('change', () => { if (document.body.classList.contains('abierta')) history.back(); marcar(); });
+$('cerrar').onclick = () => $('charla').close();
+$('charla').addEventListener('close', () => { if (history.state?.charla) history.back(); });
+$('charla').addEventListener('click', e => { if (e.target === $('charla')) $('charla').close(); });
+addEventListener('popstate', () => { if ($('charla').open) $('charla').close(); });
 
-if (history.state?.charla) history.replaceState(null, '');
-dibujar();
-mostrar(datos.consultas.find(c => c.tipo !== 'resuelta') ?? datos.consultas[0]);
+/* ---------- consultas ---------- */
+const botonConsulta = c => el('button', { type: 'button', className: 'consulta', onclick: () => abrirCharla(c) }, el('time', { textContent: reloj(c.inicio) }), el('b', { textContent: c.nombre || 'No dijo su nombre' }), el('span', { className: 'res', textContent: c.resumen }));
+function vistaConsultas() {
+  const lista = el('div');
+  const llenar = () => {
+    const q = norma(busca), l = D.consultas.filter(c => norma(`${c.nombre} ${c.resumen}`).includes(q)).sort((a, b) => b.inicio - a.inicio), g = new Map();
+    for (const c of l) { const k = iso(new Date(c.inicio)); g.set(k, [...(g.get(k) ?? []), c]); }
+    lista.replaceChildren(...(l.length ? [...g].flatMap(([k, cs]) => [el('h2', { textContent: k === hoy() ? 'Hoy' : k === mas(hoy(), -1) ? 'Ayer' : mayus(larga(k)) }), ...cs.map(botonConsulta)]) : [el('p', { className: 'vacio', textContent: busca ? `Nadie coincide con “${busca}”.` : 'Todavía no escribió nadie.' })]));
+  };
+  llenar();
+  const i = el('input', { id: 'q', type: 'search', value: busca, oninput: e => { busca = e.target.value; llenar(); } });
+  return [el('h1', { textContent: 'Consultas' }), el('p', { textContent: 'Todo lo que escribieron en los últimos 30 días.' }), el('div', { className: 'buscar' }, el('label', { for: 'q', textContent: 'Buscar por nombre o tema' }), i), lista];
+}
+
+/* ---------- calendario ---------- */
+function vistaCalendario() {
+  const ini = mas(hoy(), corrida), dias = Array.from({ length: 14 }, (_, n) => mas(ini, n)), fin = mas(ini, 14);
+  const rs = D.reservas.filter(r => r.hasta > ini && r.desde < fin).sort((a, b) => a.desde < b.desde ? -1 : 1);
+  const pos = s => Math.round((fecha(s) - fecha(ini)) / DIA);
+  const detalle = r => preguntar({ titulo: r.nombre, texto: `${TIPOS[r.tipo]}, ${estadia(r)}.`, nota: r.estado === 'pre' ? 'Está pre-reservada. La confirmás o la liberás desde Hoy.' : 'Está confirmada.', botones: [...(r.estado === 'pre' ? [['Ir a Hoy', () => { location.hash = 'hoy'; }, 'si']] : []), ['Cerrar']] });
+  const grilla = el('div', { className: 'grilla' }, el('div', { className: 'reng cab' }, el('span'), dias.map(d => el('span', { className: d === hoy() ? 'hoyd' : '' }, d === hoy() ? 'Hoy' : mayus(f(fecha(d), { weekday: 'short' })), el('br'), fecha(d).getDate() + '/' + (fecha(d).getMonth() + 1)))),
+    Object.keys(TIPOS).map(t => {
+      const carriles = [];
+      const barras = rs.filter(r => r.tipo === t).map(r => {
+        let k = carriles.findIndex(h => h <= r.desde); if (k < 0) k = carriles.length; carriles[k] = r.hasta;
+        const a = Math.max(0, pos(r.desde)), b = Math.min(14, pos(r.hasta));
+        return el('button', { type: 'button', className: 'barra' + (r.estado === 'pre' ? ' pre' : ''), style: `--c:var(--${t});grid-column:${a + 2}/${b + 2};grid-row:${k + 1}`, textContent: r.nombre, title: r.nombre, ariaLabel: `${r.nombre}, ${estadia(r)}, ${r.estado === 'pre' ? 'pre-reservada' : 'confirmada'}`, onclick: () => detalle(r) });
+      });
+      return el('div', { className: 'reng cuarto' }, el('b', { textContent: TIPOS[t] }), barras);
+    }));
+  const agenda = el('div', { className: 'agenda' }, dias.map(d => {
+    const l = [...rs.filter(r => r.desde === d).map(r => ['Llega', r]), ...rs.filter(r => r.hasta === d).map(r => ['Se va', r])];
+    return l.length && el('section', { className: 'dia' }, el('h3', { textContent: d === hoy() ? 'Hoy' : mayus(larga(d)) }), el('ul', {}, l.map(([q, r]) => el('li', {}, el('span', {}, q + ' ', el('b', { className: 'fuerte', textContent: r.nombre })), etiqueta(r.tipo), r.estado === 'pre' && el('span', { textContent: 'Sin confirmar' })))));
+  }).filter(Boolean));
+  if (!agenda.children.length) agenda.append(el('p', { className: 'vacio', textContent: 'No llega ni se va nadie en estos días.' }));
+  const ir = n => () => { corrida += n; dibujar(); };
+  return [el('h1', { textContent: 'Calendario' }), el('div', { className: 'paso' }, el('p', { textContent: `Del ${f(fecha(ini), { day: 'numeric', month: 'long' })} al ${f(fecha(mas(ini, 13)), { day: 'numeric', month: 'long' })}.` }),
+    el('div', { className: 'botones' }, corrida > 0 && boton('Anteriores', ir(-14)), corrida < 84 && boton('Siguientes', ir(14)))), grilla, el('p', { className: 'grilla', textContent: 'Las de borde cortado están sin confirmar.' }), agenda];
+}
+
+/* ---------- asistente ---------- */
+function vistaAsistente() {
+  const mes = D.consultas.filter(c => c.inicio > D.ahora - 30 * DIA), noche = mes.filter(c => { const h = new Date(c.inicio).getHours(); return h >= 22 || h < 8; }).length;
+  const pre = D.reservas.filter(r => r.consulta).length + (D.liberadas ?? []).filter(r => r.consulta).length, der = mes.filter(c => c.tipo === 'responder').length;
+  const pausa = real ? null : boton(D.prendido ? 'Pausarlo' : 'Prenderlo', () => D.prendido
+    ? preguntar({ titulo: '¿Pausar el asistente?', texto: 'Deja de contestar hasta que lo prendas. Los mensajes te llegan igual a tu WhatsApp.', nota: 'Como esto es un ejemplo, no cambia nada de verdad.', botones: [['Pausarlo', () => { D.prendido = false; dibujar(); }, 'si'], ['Dejarlo prendido']] })
+    : (D.prendido = true, dibujar()));
+  let txt;
+  const cambio = real && [el('h2', { textContent: 'Pedir un cambio' }), el('form', { onsubmit: e => { e.preventDefault(); const t = txt.value.trim(); if (t) hacer('pedido', { texto: t }, () => preguntar({ titulo: 'Pedido enviado', texto: 'Lo hacemos nosotros y te avisamos.', botones: [['Listo', null, 'si']] })); } },
+    el('label', { for: 'ped', textContent: 'Qué querés cambiar: un precio, un horario, pausarlo' }), txt = el('input', { id: 'ped', maxLength: 500, required: true }), el('div', { className: 'botones' }, el('button', { className: 'si', textContent: 'Mandar el pedido' })))];
+  const precio = (fila, k, nom) => real ? plata(fila[k]) : el('input', { inputMode: 'numeric', value: Number(fila[k]).toLocaleString('es-AR'), ariaLabel: `${fila[0]}, temporada ${nom}` });
+  const filas = D.precios.map(p => ({ p, b: precio(p, 1, 'baja'), a: precio(p, 2, 'alta') }));
+  const guardar = e => {
+    e.preventDefault();
+    const val = i => Number(i.value.replace(/\D/g, '')), malo = filas.flatMap(x => [x.b, x.a]).find(i => val(i) < 1000);
+    if (malo) return preguntar({ titulo: 'Revisá los precios', texto: `Falta un precio o es muy bajo: ${malo.ariaLabel.toLowerCase()}.`, botones: [['Corregirlo', () => malo.focus(), 'si']] });
+    for (const x of filas) { x.p[1] = val(x.b); x.p[2] = val(x.a); }
+    dibujar(); preguntar({ titulo: 'Precios guardados', texto: 'En tu posada, el asistente empieza a pasar estos precios.', nota: 'Como esto es un ejemplo, no cambia nada de verdad.', botones: [['Listo', null, 'si']] });
+  };
+  return [el('h1', { textContent: D.prendido === false ? 'El asistente está pausado' : real ? 'El asistente' : 'El asistente está contestando' }), pausa && el('div', { className: 'botones' }, pausa),
+    el('div', { className: 'asis' }, el('div', {},
+      el('h2', { textContent: 'Los últimos 30 días' }), el('p', { textContent: `Contestó ${mes.length} ${mes.length === 1 ? 'consulta' : 'consultas'}. ${noche} llegaron entre las 22 y las 8.` }), el('p', { textContent: `Pre-reservas: ${pre}. Te pasó a vos: ${der}.` }),
+      el('h2', { textContent: 'Precios por noche' }), el('form', { onsubmit: guardar }, el('table', {}, el('thead', {}, el('tr', {}, el('th', { textContent: 'Habitación' }), el('th', { textContent: 'Baja' }), el('th', { textContent: 'Alta' }))), el('tbody', {}, filas.map(x => el('tr', {}, el('th', { textContent: x.p[0], scope: 'row' }), el('td', {}, x.b), el('td', {}, x.a))))), !real && el('div', { className: 'botones' }, el('button', { className: 'si', textContent: 'Guardar precios' }))), cambio),
+    el('div', {}, el('h2', { textContent: 'Qué le dice a la gente' }), el('dl', {}, D.sabe.map(([k, v]) => [el('dt', { textContent: k }), el('dd', { textContent: v })]))))];
+}
+
+/* ---------- navegación ---------- */
+const VISTAS = { hoy: vistaHoy, calendario: vistaCalendario, consultas: vistaConsultas, asistente: vistaAsistente };
+function dibujar() {
+  if (!D) return;
+  const v = VISTAS[location.hash.slice(1)] ? location.hash.slice(1) : 'hoy';
+  $('posada').textContent = D.posada;
+  for (const a of document.querySelectorAll('nav a')) a.hash === '#' + v ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
+  $('main').replaceChildren(...VISTAS[v]().flat(3).filter(Boolean));
+}
+addEventListener('hashchange', () => { dibujar(); scrollTo(0, 0); });
+cargar();
