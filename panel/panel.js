@@ -1,4 +1,4 @@
-import { ejemplo } from './ejemplo.js';
+import { ejemplo, CUENTAS } from './ejemplo.js';
 
 const SCRIPT = 'https://script.google.com/macros/s/AKfycbzr_w70WwkSGXJ-MvooDX16XMo8DZcD3X-7NuiBIyUhfv6dReFoUoQHnlvFmA61S2OD/exec';
 const TIPOS = { matrimonial: 'Doble matrimonial', twin: 'Doble twin', triple: 'Triple', familiar: 'Familiar' };
@@ -29,6 +29,8 @@ const estadia = r => `del ${r.desde.slice(0, 7) === r.hasta.slice(0, 7) ? f(fech
 const etiqueta = t => el('span', { className: 'tipo', style: `--c:var(--${t})`, textContent: TIPOS[t] });
 const guardado = { get: () => { try { return localStorage.getItem('panel-clave'); } catch { return null; } }, set: v => { try { v ? localStorage.setItem('panel-clave', v) : localStorage.removeItem('panel-clave'); } catch {} } };
 let clave = guardado.get();
+const sesion = { get: () => { try { return localStorage.getItem('panel-cuenta'); } catch { return null; } }, set: v => { try { v ? localStorage.setItem('panel-cuenta', v) : localStorage.removeItem('panel-cuenta'); } catch {} } };
+let cuenta = sesion.get(), periodo = 30;
 
 /* ---------- datos ---------- */
 async function pedir(accion, extra = {}) {
@@ -45,7 +47,11 @@ const enSerio = (accion, extra) => real ? pedir(accion, extra) : Promise.resolve
 
 async function cargar() {
   if (new URLSearchParams(location.search).has('entrar') && !clave) return pedirClave();
-  if (!clave || !new URLSearchParams(location.search).has('entrar')) { D = ejemplo(); real = false; $('aviso').className = 'suave'; $('aviso').textContent = 'Esto es un ejemplo: la posada y los huéspedes son inventados.'; return dibujar(); }
+  if (!clave || !new URLSearchParams(location.search).has('entrar')) {
+    if (!CUENTAS[cuenta]) return pedirCuenta();
+    D = ejemplo(cuenta); real = false; afuera(false); $('aviso').className = 'suave'; $('aviso').textContent = 'Esto es un ejemplo: la posada y los huéspedes son inventados.'; return dibujar();
+  }
+  afuera(false);
   $('main').replaceChildren(el('p', { textContent: 'Buscando lo de anoche…' }));
   try { D = await pedir('datos'); real = true; $('aviso').textContent = ''; }
   catch (e) {
@@ -55,6 +61,31 @@ async function cargar() {
   }
   dibujar();
 }
+function afuera(si) { document.body.classList.toggle('afuera', si); $('lado').hidden = si; }
+function pedirCuenta(error) {
+  D = null; afuera(true);
+  $('aviso').className = 'suave'; $('aviso').textContent = 'Es una demostración: las posadas son inventadas y todavía no hay cuentas de verdad.';
+  const u = el('input', { id: 'usuario', autocomplete: 'username', required: true, autocapitalize: 'none', spellcheck: false });
+  const c = el('input', { id: 'clave', type: 'password', autocomplete: 'current-password', required: true });
+  const entrar = id => { cuenta = id; sesion.set(id); if (!location.hash) history.replaceState(null, '', '#hoy'); cargar(); };
+  $('main').replaceChildren(el('div', { className: 'entrar' },
+    el('h1', { textContent: 'Entrar a tu posada' }),
+    el('p', { textContent: 'Lo que el asistente atendió, lo que te queda por decidir y cómo le fue.' }),
+    error && el('p', { className: 'error', role: 'alert', textContent: error }),
+    el('form', { onsubmit: e => { e.preventDefault(); const id = norma(u.value).split('@')[0].trim(); CUENTAS[id] && c.value.trim() === 'demo' ? entrar(id) : pedirCuenta('Ese usuario o esa clave no coinciden.'); } },
+      el('label', { for: 'usuario', textContent: 'Tu usuario o tu mail' }), u,
+      el('label', { for: 'clave', textContent: 'Tu clave' }), c,
+      el('div', { className: 'botones' }, el('button', { className: 'si', textContent: 'Entrar' }))),
+    el('h2', { textContent: 'Probar con una posada de ejemplo' }),
+    el('ul', { className: 'cuentas' }, Object.entries(CUENTAS).map(([id, x]) => el('li', {}, el('button', { type: 'button', onclick: () => entrar(id) }, el('b', { textContent: x.posada }), el('span', { textContent: `Entra ${x.duena}. ${x.lugar}.` }))))),
+    el('p', { className: 'quien', textContent: 'También podés escribir marta o ramiro, con la clave demo.' }),
+    el('p', {}, el('a', { href: '../', textContent: 'Volver a la página del asistente' }))));
+}
+function salir() {
+  if (real) { guardado.set(null); clave = null; history.replaceState(null, '', location.pathname); }
+  sesion.set(null); cuenta = null; real = false; busca = ''; lugar = null; corrida = 0; pedirCuenta();
+}
+$('salir').onclick = salir;
 function pedirClave(error) {
   $('aviso').textContent = error || '';
   const i = el('input', { id: 'clave', type: 'password', autocomplete: 'current-password', required: true });
@@ -240,8 +271,61 @@ function vistaCalendario() {
   }).filter(Boolean));
   if (!agenda.children.length) agenda.append(el('p', { className: 'vacio', textContent: 'No llega ni se va nadie en estos días.' }));
   const ir = n => () => { corrida += n; dibujar(); };
-  return [el('h1', { textContent: 'Calendario' }), el('div', { className: 'paso' }, el('p', { textContent: `Del ${f(fecha(ini), { day: 'numeric', month: 'long' })} al ${f(fecha(mas(ini, 13)), { day: 'numeric', month: 'long' })}.` }),
+  const origen = D.fuente === 'sistema'
+    ? 'Acá ves lo que hizo el asistente: sus pre-reservas y lo que confirmaste. Si una habitación está libre o no, lo sigue diciendo tu sistema de reservas.'
+    : 'Como no usás un sistema de reservas, este es tu calendario: lo que pre-reservó el asistente, lo que confirmaste y lo que cargues vos.';
+  return [el('h1', { textContent: 'Calendario' }), el('p', { className: 'origen', textContent: origen }), el('div', { className: 'paso' }, el('p', { textContent: `Del ${f(fecha(ini), { day: 'numeric', month: 'long' })} al ${f(fecha(mas(ini, 13)), { day: 'numeric', month: 'long' })}.` }),
     el('div', { className: 'botones' }, corrida > 0 && boton('Anteriores', ir(-14)), corrida < 84 && boton('Siguientes', ir(14)))), grilla, el('p', { className: 'grilla', textContent: 'Las de borde cortado están sin confirmar.' }), agenda];
+}
+
+/* ---------- números ---------- */
+const deNoche = c => { const h = new Date(c.inicio).getHours(); return h >= 22 || h < 8; };
+function barras(titulo, filas, nota) {
+  // filas: [etiqueta, valor, ayuda]. Un solo color: el largo dice cuánto.
+  const max = Math.max(1, ...filas.map(x => x[1])), total = filas.reduce((s, x) => s + x[1], 0);
+  return [el('h2', { textContent: titulo }), nota && el('p', { className: 'quien', textContent: nota }),
+    el('ul', { className: 'hbarras' }, filas.map(([t, v]) => el('li', {}, el('span', { className: 'et', textContent: t }),
+      el('span', { className: 'pista' }, el('span', { className: 'b', style: `width:${(v / max) * 100}%` })),
+      el('span', { className: 'val', textContent: `${v} (${Math.round((v / (total || 1)) * 100)}%)` }))))];
+}
+function columnas(titulo, nota, datos, marca, resumen) {
+  // datos: [etiqueta corta, valor, texto para el tooltip]; marca(i) pinta el fondo de la franja de noche.
+  const max = Math.max(1, ...datos.map(x => x[1]));
+  const tabla = el('details', { className: 'tabla' }, el('summary', { textContent: 'Ver los números' }),
+    el('table', {}, el('tbody', {}, datos.map(([, v, t]) => el('tr', {}, el('th', { scope: 'row', textContent: t }), el('td', { textContent: v }))))));
+  return el('section', { className: 'grafico' }, el('h2', { textContent: titulo }), nota && el('p', { className: 'quien', textContent: nota }),
+    el('div', { className: 'cols', role: 'img', ariaLabel: resumen, style: `--n:${datos.length}` }, datos.map(([e, v, t], i) =>
+      el('div', { className: 'col' + (marca?.(i) ? ' noche' : ''), tabIndex: 0 },
+        el('span', { className: 'b', style: `height:${(v / max) * 100}%` }), el('span', { className: 'tip', textContent: `${t}: ${v}` }), el('span', { className: 'e', textContent: e })))),
+    tabla);
+}
+function vistaNumeros() {
+  const desde = D.ahora - periodo * DIA;
+  const todas = [...(D.historia ?? []), ...D.consultas.map(c => ({ ...c, total: D.reservas.find(r => r.consulta === c.id)?.total || 0 }))].filter(c => c.inicio >= desde && c.inicio <= D.ahora);
+  const n = todas.length, noche = todas.filter(deNoche).length, pre = todas.filter(c => c.tipo === 'pre'), der = todas.filter(c => c.tipo === 'responder').length;
+  const plataPre = pre.reduce((s, c) => s + (c.total || 0), 0), seg = todas.filter(c => c.segundos);
+  const prom = seg.length ? Math.round(seg.reduce((s, c) => s + c.segundos, 0) / seg.length) : null;
+  const elegir = d => el('button', { type: 'button', textContent: d === 7 ? 'Última semana' : 'Últimos 30 días', ariaPressed: String(periodo === d), className: periodo === d ? 'si' : '', onclick: () => { periodo = d; dibujar(); } });
+  const frase = n === 0 ? 'En este tiempo no escribió nadie.'
+    : `Atendió ${n} ${n === 1 ? 'charla' : 'charlas'}. ${noche} ${noche === 1 ? 'llegó' : 'llegaron'} entre las 22 y las 8, cuando no había nadie para contestar. `
+      + `Dejó ${pre.length} ${pre.length === 1 ? 'pre-reserva' : 'pre-reservas'}${plataPre ? ` por ${plata(plataPre)} en total` : ''} y te pasó ${der} a vos.`;
+  // charlas por día
+  const dias = Array.from({ length: periodo }, (_, i) => mas(hoy(), i - periodo + 1));
+  const porDia = dias.map(d => { const v = todas.filter(c => iso(new Date(c.inicio)) === d).length, x = fecha(d); return [periodo === 7 ? mayus(f(x, { weekday: 'short' })) : (x.getDate() % 5 === 0 || d === hoy() ? String(x.getDate()) : ''), v, mayus(larga(d))]; });
+  const porHora = Array.from({ length: 24 }, (_, h) => [h % 3 === 0 ? String(h) : '', todas.filter(c => new Date(c.inicio).getHours() === h).length, `De ${h} a ${(h + 1) % 24} h`]);
+  const cuenta = k => { const m = new Map(); for (const c of todas) if (c[k]) m.set(c[k], (m.get(c[k]) ?? 0) + 1); return [...m].sort((a, b) => b[1] - a[1]); };
+  const temas = cuenta('tema'), idiomas = cuenta('idioma');
+  return [el('h1', { textContent: 'Cómo le fue al asistente' }),
+    el('div', { className: 'botones', role: 'group', ariaLabel: 'Período' }, elegir(7), elegir(30)),
+    el('p', { className: 'frase', textContent: frase }),
+    prom && el('p', { className: 'frase', textContent: `Contesta en ${prom} segundos en promedio, de día y de noche.` }),
+    el('div', { className: 'numeros' },
+      columnas('Charlas por día', null, porDia, null, `Charlas por día: entre ${Math.min(...porDia.map(x => x[1]))} y ${Math.max(...porDia.map(x => x[1]))}.`),
+      columnas('A qué hora escriben', 'La franja sombreada es de 22 a 8, cuando no hay nadie en la recepción.', porHora, h => h >= 22 || h < 8, `Charlas por hora del día. ${noche} de ${n} entre las 22 y las 8.`),
+      el('section', {}, barras('Cómo terminó cada charla', [['Las resolvió solo', n - pre.length - der], ['Pre-reservó', pre.length], ['Te las pasó a vos', der]])),
+      temas.length && el('section', {}, barras('De qué preguntan', temas)),
+      idiomas.length && el('section', {}, barras('En qué idioma', idiomas))),
+    !real && el('p', { className: 'quien', textContent: 'Los números de esta pantalla son de ejemplo.' })];
 }
 
 /* ---------- asistente ---------- */
@@ -267,11 +351,12 @@ function vistaAsistente() {
     el('div', { className: 'asis' }, el('div', {},
       el('h2', { textContent: 'Los últimos 30 días' }), el('p', { textContent: `Contestó ${mes.length} ${mes.length === 1 ? 'consulta' : 'consultas'}. ${noche} llegaron entre las 22 y las 8.` }), el('p', { textContent: `Pre-reservas: ${pre}. Te pasó a vos: ${der}.` }),
       el('h2', { textContent: 'Precios por noche' }), el('form', { onsubmit: guardar }, el('table', {}, el('thead', {}, el('tr', {}, el('th', { textContent: 'Habitación' }), el('th', { textContent: 'Baja' }), el('th', { textContent: 'Alta' }))), el('tbody', {}, filas.map(x => el('tr', {}, el('th', { textContent: x.p[0], scope: 'row' }), el('td', {}, x.b), el('td', {}, x.a))))), !real && el('div', { className: 'botones' }, el('button', { className: 'si', textContent: 'Guardar precios' }))), cambio),
-    el('div', {}, el('h2', { textContent: 'Qué le dice a la gente' }), el('dl', {}, D.sabe.map(([k, v]) => [el('dt', { textContent: k }), el('dd', { textContent: v })])), bloqueApp()))];
+    el('div', {}, el('h2', { textContent: 'Qué le dice a la gente' }), el('dl', {}, D.sabe.map(([k, v]) => [el('dt', { textContent: k }), el('dd', { textContent: v })])), bloqueApp(),
+      el('h2', { textContent: 'Tu cuenta' }), el('p', { textContent: `${D.posada}. Entraste como ${D.duena}.` }), el('div', { className: 'botones' }, boton('Salir', salir))))];
 }
 
 /* ---------- navegación ---------- */
-const VISTAS = { hoy: vistaHoy, lugar: vistaLugar, calendario: vistaCalendario, consultas: vistaConsultas, asistente: vistaAsistente };
+const VISTAS = { hoy: vistaHoy, lugar: vistaLugar, calendario: vistaCalendario, consultas: vistaConsultas, numeros: vistaNumeros, asistente: vistaAsistente };
 function dibujar() {
   if (!D) return;
   const v = VISTAS[location.hash.slice(1)] ? location.hash.slice(1) : 'hoy';
