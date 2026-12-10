@@ -171,3 +171,4 @@ body.afuera main{max-width:32rem;margin:0 auto;padding-bottom:3rem}
   #charla{inset:0 0 0 auto;width:30rem}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.marca-mp{font:700 1.1rem/1.2 Sansita,serif;color:var(--adobe);margin-bottom:.4rem}

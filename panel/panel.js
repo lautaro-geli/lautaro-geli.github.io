@@ -69,7 +69,7 @@ function pedirCuenta(error) {
   const c = el('input', { id: 'clave', type: 'password', autocomplete: 'current-password', required: true });
   const entrar = id => { cuenta = id; sesion.set(id); if (!location.hash) history.replaceState(null, '', '#hoy'); cargar(); };
   $('main').replaceChildren(el('div', { className: 'entrar' },
-    el('h1', { textContent: 'Entrar a tu posada' }),
+    el('p', { className: 'marca-mp', textContent: 'Mi posada' }), el('h1', { textContent: 'Entrar a tu posada' }),
     el('p', { textContent: 'Lo que el asistente atendió, lo que te queda por decidir y cómo le fue.' }),
     error && el('p', { className: 'error', role: 'alert', textContent: error }),
     el('form', { onsubmit: e => { e.preventDefault(); const id = norma(u.value).split('@')[0].trim(); CUENTAS[id] && c.value.trim() === 'demo' ? entrar(id) : pedirCuenta('Ese usuario o esa clave no coinciden.'); } },
@@ -89,7 +89,7 @@ $('salir').onclick = salir;
 function pedirClave(error) {
   $('aviso').textContent = error || '';
   const i = el('input', { id: 'clave', type: 'password', autocomplete: 'current-password', required: true });
-  $('main').replaceChildren(el('h1', { textContent: 'Entrar al panel' }), el('form', { className: 'buscar', onsubmit: e => { e.preventDefault(); clave = i.value.trim(); guardado.set(clave); cargar(); } },
+  $('main').replaceChildren(el('h1', { textContent: 'Entrar a Mi posada' }), el('form', { className: 'buscar', onsubmit: e => { e.preventDefault(); clave = i.value.trim(); guardado.set(clave); cargar(); } },
     el('label', { for: 'clave', textContent: 'Tu clave' }), i, el('div', { className: 'botones' }, el('button', { className: 'si', textContent: 'Entrar' }))));
 }
 
