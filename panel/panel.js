@@ -3,7 +3,7 @@ import { ejemplo } from './ejemplo.js';
 const SCRIPT = 'https://script.google.com/macros/s/AKfycbzr_w70WwkSGXJ-MvooDX16XMo8DZcD3X-7NuiBIyUhfv6dReFoUoQHnlvFmA61S2OD/exec';
 const TIPOS = { matrimonial: 'Doble matrimonial', twin: 'Doble twin', triple: 'Triple', familiar: 'Familiar' };
 const DIA = 864e5;
-let D, real = false, corrida = 0, busca = '';
+let D, real = false, corrida = 0, busca = '', lugar = null, instalar = null;
 
 /* ---------- utilidades ---------- */
 const $ = id => document.getElementById(id);
@@ -175,6 +175,45 @@ function vistaConsultas() {
   return [el('h1', { textContent: 'Consultas' }), el('p', { textContent: 'Todo lo que escribieron en los últimos 30 días.' }), el('div', { className: 'buscar' }, el('label', { for: 'q', textContent: 'Buscar por nombre o tema' }), i), lista];
 }
 
+/* ---------- ¿tengo lugar? ---------- */
+function libres(desde, hasta) {
+  const n = Math.max(1, Math.round((fecha(hasta) - fecha(desde)) / DIA)), noches = Array.from({ length: n }, (_, i) => mas(desde, i));
+  return Object.keys(TIPOS).map(t => {
+    const rs = D.reservas.filter(r => r.tipo === t && r.desde < hasta && r.hasta > desde);
+    const usadas = Math.max(0, ...noches.map(d => rs.filter(r => r.desde <= d && r.hasta > d).length));
+    return { t, rs, total: D.cuartos?.[t], usadas };
+  });
+}
+function vistaLugar() {
+  lugar ??= { desde: hoy(), hasta: mas(hoy(), 1) };
+  const res = el('div', { className: 'lugar-res', role: 'status' });
+  const llenar = () => {
+    if (!(lugar.hasta > lugar.desde)) return res.replaceChildren(el('p', { className: 'vacio', textContent: 'La salida tiene que ser después de la llegada.' }));
+    const n = Math.round((fecha(lugar.hasta) - fecha(lugar.desde)) / DIA), l = libres(lugar.desde, lugar.hasta);
+    const cuenta = l.filter(x => x.total != null).reduce((s, x) => s + Math.max(0, x.total - x.usadas), 0);
+    res.replaceChildren(
+      el('p', { className: 'frase' }, `${mayus(estadia(lugar))}, ${n} ${n === 1 ? 'noche' : 'noches'}. `, D.cuartos ? el('b', { textContent: cuenta === 0 ? 'No te queda nada libre.' : cuenta === 1 ? 'Te queda una habitación libre.' : `Te quedan ${num(cuenta)} habitaciones libres.` }) : ''),
+      el('ul', {}, l.map(x => {
+        const quedan = x.total == null ? null : Math.max(0, x.total - x.usadas), pre = x.rs.filter(r => r.estado === 'pre').length;
+        const que = quedan == null ? (x.rs.length ? `Ocupada por ${x.rs.length}` : 'Sin reservas') : quedan === 0 ? 'No hay' : quedan === 1 ? (x.total === 1 ? 'Libre' : 'Queda una') : `Quedan ${num(quedan)}`;
+        return el('li', { className: 'tipo-lugar' + (quedan === 0 ? ' lleno' : '') },
+          el('div', {}, etiqueta(x.t), el('span', { className: 'cuanto', textContent: que })),
+          x.rs.length ? el('p', { className: 'quien', textContent: (quedan === 0 ? 'La tienen ' : 'Ya están ') + x.rs.map(r => r.nombre + (r.estado === 'pre' ? ' (sin confirmar)' : '')).join(', ') + '.' }) : '',
+          quedan === 0 && pre ? el('p', { className: 'quien', textContent: 'Si una pre-reserva vence o la liberás, se desocupa.' }) : '');
+      })),
+      D.cuartos ? '' : el('p', { className: 'vacio', textContent: 'Para decirte cuántas quedan libres, pasanos cuántas habitaciones tenés de cada tipo.' }));
+  };
+  const campo = (id, txt, k) => el('div', {}, el('label', { for: id, textContent: txt }), el('input', { id, type: 'date', value: lugar[k], min: k === 'desde' ? hoy() : mas(hoy(), 1),
+    onchange: e => { if (!e.target.value) return; lugar[k] = e.target.value; if (k === 'desde' && lugar.hasta <= lugar.desde) { lugar.hasta = mas(lugar.desde, 1); $('hasta').value = lugar.hasta; } llenar(); } }));
+  const atajo = (t, a, b) => boton(t, () => { lugar = { desde: mas(hoy(), a), hasta: mas(hoy(), b) }; dibujar(); });
+  const dow = new Date(D.ahora).getDay(), finde = dow === 6 ? ['Este sábado', 0, 1] : dow === 0 ? null : ['Este finde (viernes y sábado)', 5 - dow, 7 - dow];
+  llenar();
+  return [el('h1', { textContent: '¿Tengo lugar?' }), el('p', { textContent: 'Para cuando te llaman o te preguntan en persona.' }),
+    el('div', { className: 'fechas' }, campo('desde', 'Llegan', 'desde'), campo('hasta', 'Se van', 'hasta')),
+    el('div', { className: 'botones' }, atajo('Esta noche', 0, 1), atajo('Mañana', 1, 2), finde && atajo(finde[0], finde[1], finde[2])),
+    res];
+}
+
 /* ---------- calendario ---------- */
 function vistaCalendario() {
   const ini = mas(hoy(), corrida), dias = Array.from({ length: 14 }, (_, n) => mas(ini, n)), fin = mas(ini, 14);
@@ -224,17 +263,26 @@ function vistaAsistente() {
     el('div', { className: 'asis' }, el('div', {},
       el('h2', { textContent: 'Los últimos 30 días' }), el('p', { textContent: `Contestó ${mes.length} ${mes.length === 1 ? 'consulta' : 'consultas'}. ${noche} llegaron entre las 22 y las 8.` }), el('p', { textContent: `Pre-reservas: ${pre}. Te pasó a vos: ${der}.` }),
       el('h2', { textContent: 'Precios por noche' }), el('form', { onsubmit: guardar }, el('table', {}, el('thead', {}, el('tr', {}, el('th', { textContent: 'Habitación' }), el('th', { textContent: 'Baja' }), el('th', { textContent: 'Alta' }))), el('tbody', {}, filas.map(x => el('tr', {}, el('th', { textContent: x.p[0], scope: 'row' }), el('td', {}, x.b), el('td', {}, x.a))))), !real && el('div', { className: 'botones' }, el('button', { className: 'si', textContent: 'Guardar precios' }))), cambio),
-    el('div', {}, el('h2', { textContent: 'Qué le dice a la gente' }), el('dl', {}, D.sabe.map(([k, v]) => [el('dt', { textContent: k }), el('dd', { textContent: v })]))))];
+    el('div', {}, el('h2', { textContent: 'Qué le dice a la gente' }), el('dl', {}, D.sabe.map(([k, v]) => [el('dt', { textContent: k }), el('dd', { textContent: v })])), bloqueApp()))];
 }
 
 /* ---------- navegación ---------- */
-const VISTAS = { hoy: vistaHoy, calendario: vistaCalendario, consultas: vistaConsultas, asistente: vistaAsistente };
+const VISTAS = { hoy: vistaHoy, lugar: vistaLugar, calendario: vistaCalendario, consultas: vistaConsultas, asistente: vistaAsistente };
 function dibujar() {
   if (!D) return;
   const v = VISTAS[location.hash.slice(1)] ? location.hash.slice(1) : 'hoy';
   $('posada').textContent = D.posada;
   for (const a of document.querySelectorAll('nav a')) a.hash === '#' + v ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
   $('main').replaceChildren(...[VISTAS[v]()].flat(4).filter(Boolean));
+}
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); instalar = e; if (location.hash === '#asistente') dibujar(); });
+const comoApp = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+function bloqueApp() {
+  if (comoApp()) return null;
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  return [el('h2', { textContent: 'Tenerlo en el celular como una app' }),
+    instalar ? el('div', { className: 'botones' }, boton('Agregarlo a la pantalla de inicio', async () => { instalar.prompt(); await instalar.userChoice; instalar = null; dibujar(); }, 'si'))
+      : el('p', { textContent: ios ? 'En Safari, tocá el botón Compartir (el cuadrado con la flecha) y después "Agregar a inicio".' : 'En Chrome, tocá los tres puntos de arriba y después "Agregar a la pantalla principal".' })];
 }
 addEventListener('hashchange', () => { dibujar(); scrollTo(0, 0); });
 cargar();

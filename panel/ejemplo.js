@@ -10,7 +10,7 @@ export function ejemplo() {
   const r = (id, tipo, nombre, x, y, extra) => ({ id, tipo, nombre, desde: dia(x), hasta: dia(y), estado: 'confirmada', ...extra });
   const simple = (id, cuando, nombre, resumen, ...charla) => ({ id, inicio: cuando, nombre, resumen, tipo: 'resuelta', charla });
   return {
-    posada: 'Posada Quebrada', duena: 'Marta', ahora: +hoy, prendido: true,
+    posada: 'Posada Quebrada', duena: 'Marta', cuartos: { matrimonial: 3, twin: 2, triple: 1, familiar: 1 }, ahora: +hoy, prendido: true,
     reservas: [
       r('r1', 'matrimonial', 'Carolina Méndez', 11, 13, { estado: 'pre', tel: '0', personas: 2, vence: hora(0, 11, 40), consulta: 'carolina', total: 240000, seña: 72000, sena: 'El asistente le mandó el link de Mercado Pago por la seña.' }),
       r('r2', 'triple', 'Diego Sosa', 9, 12, { estado: 'pre', tel: '0', personas: 3, vence: hora(0, 13, 15), consulta: 'diego', total: 450000, seña: 135000, sena: 'Prefiere transferir: le faltan los datos de tu cuenta.' }),
