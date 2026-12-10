@@ -45,12 +45,12 @@ const enSerio = (accion, extra) => real ? pedir(accion, extra) : Promise.resolve
 
 async function cargar() {
   if (new URLSearchParams(location.search).has('entrar') && !clave) return pedirClave();
-  if (!clave || !new URLSearchParams(location.search).has('entrar')) { D = ejemplo(); real = false; $('aviso').textContent = 'Ejemplo: la posada y los huéspedes son inventados.'; return dibujar(); }
+  if (!clave || !new URLSearchParams(location.search).has('entrar')) { D = ejemplo(); real = false; $('aviso').className = 'suave'; $('aviso').textContent = 'Esto es un ejemplo: la posada y los huéspedes son inventados.'; return dibujar(); }
   $('main').replaceChildren(el('p', { textContent: 'Buscando lo de anoche…' }));
   try { D = await pedir('datos'); real = true; $('aviso').textContent = ''; }
   catch (e) {
     if (e.codigo === 'clave') { guardado.set(null); clave = null; return pedirClave('Esa clave no es. Probá de nuevo.'); }
-    D = ejemplo(); real = false;
+    D = ejemplo(); real = false; $('aviso').className = '';
     $('aviso').replaceChildren(`No pudimos traer tus datos (${e.message}) Esto es un ejemplo, con huéspedes inventados.`, boton('Reintentar', cargar));
   }
   dibujar();
@@ -69,6 +69,9 @@ function falta(r) {
   const h = Math.floor(m / 60), t = [h && `${h} ${h === 1 ? 'hora' : 'horas'}`, m % 60 && `${m % 60} ${m % 60 === 1 ? 'minuto' : 'minutos'}`].filter(Boolean).join(' y ');
   return `Guardada hasta las ${reloj(r.vence)}. Vence en ${t}.`;
 }
+const urge = r => r.vence - D.ahora < 2 * 36e5;
+const noches = r => Math.round((fecha(r.hasta) - fecha(r.desde)) / DIA);
+const cuanto = r => r.total ? `${noches(r)} ${noches(r) === 1 ? 'noche' : 'noches'}: ${plata(r.total)}.${r.seña ? ` Seña: ${plata(r.seña)}.` : ''}` : '';
 const charlaDe = r => D.consultas.find(c => c.id === r.consulta);
 const verCharla = c => c && Object.assign(boton('Ver la charla', () => abrirCharla(c), 'link'), { ariaLabel: `Ver la charla con ${c.nombre || 'sin nombre'}` });
 
@@ -83,22 +86,25 @@ function filaPendiente(x) {
     t.append(el('p', { className: 'fuerte', textContent: x.avisar === 'confirmada' ? 'Confirmada. Falta avisarle.' : 'Habitación liberada. Falta avisarle.' }), el('p', {}, etiqueta(x.tipo), ' ', mayus(estadia(x))));
     b.append(...[x.tel && boton('Avisarle por WhatsApp', () => escribir(x), 'si'), boton('Ya le avisé', () => avisado(x))].filter(Boolean));
   } else if (x.desde) {
-    t.append(el('p', {}, etiqueta(x.tipo), ` ${mayus(estadia(x))}${x.personas ? `, ${x.personas} ${x.personas == 1 ? 'persona' : 'personas'}` : ''}.`), el('p', { textContent: x.sena || 'Antes de confirmar, fijate si entró la seña.' }), el('p', { className: 'fuerte', textContent: falta(x) }));
+    t.append(el('p', { className: 'que', textContent: 'Pre-reservó y espera que confirmes' }), el('p', {}, etiqueta(x.tipo), ` ${mayus(estadia(x))}${x.personas ? `, ${x.personas} ${x.personas == 1 ? 'persona' : 'personas'}` : ''}.`), cuanto(x) && el('p', { className: 'fuerte', textContent: cuanto(x) }), el('p', { textContent: x.sena || 'Antes de confirmar, fijate si entró la seña.' }), el('p', { className: 'vence' + (urge(x) ? ' urge' : ''), textContent: falta(x) }));
     b.append(...[boton('Confirmar', () => confirmar(x), 'si'), boton('Liberar la habitación', () => liberar(x)), verCharla(charlaDe(x))].filter(Boolean));
   } else {
-    t.append(el('p', { textContent: x.resumen }), el('p', { className: 'fuerte', textContent: 'Espera que le contestes.' }));
+    t.append(el('p', { className: 'que', textContent: `Te escribió a las ${reloj(x.inicio)} y espera que le contestes` }), el('p', { textContent: x.resumen }));
     b.append(...[x.tel && boton('Escribirle', () => escribir(x), 'si'), boton('Ya le contesté', () => contestada(x, true)), verCharla(x)].filter(Boolean));
   }
   for (const y of b.children) y.ariaLabel ??= `${y.textContent}, ${x.nombre || 'sin nombre'}`;
-  return el('li', { className: 'fila pend' }, t, b);
+  return el('li', { className: 'fila pend ' + (x.avisar ? 'p-avisar' : x.desde ? 'p-pre' : 'p-resp'), style: x.tipo && TIPOS[x.tipo] ? `--c:var(--${x.tipo})` : '' }, t, b);
 }
 function vistaHoy() {
   const p = pendientes(), desde = D.ahora - 12 * 36e5, noche = D.consultas.filter(c => c.inicio >= desde), n = noche.length, k = p.length;
-  const frase = `${n === 0 ? 'Anoche no escribió nadie.' : n === 1 ? 'Anoche escribió una persona.' : `Anoche escribieron ${num(n)} personas.`} ${k === 0 ? 'No queda nada por decidir.' : k === 1 ? 'Hay una cosa para decidir.' : `Hay ${num(k)} cosas para decidir.`}`;
+  const pres = D.reservas.filter(r => r.estado === 'pre' && r.consulta && noche.some(c => c.id === r.consulta)), plataPre = pres.reduce((s, r) => s + (r.total || 0), 0);
+  const frase = [n === 0 ? 'Anoche no escribió nadie.' : n === 1 ? 'Anoche escribió una persona y el asistente la atendió.' : `Anoche escribieron ${num(n)} personas y el asistente las atendió a todas.`,
+    pres.length ? `Dejó ${pres.length === 1 ? 'una habitación pre-reservada' : `${num(pres.length)} habitaciones pre-reservadas`}${plataPre ? ` por ${plata(plataPre)}` : ''}.` : '',
+    k === 0 ? 'No queda nada por decidir.' : k === 1 ? 'Te queda una cosa para decidir.' : `Te quedan ${num(k)} cosas para decidir.`].filter(Boolean).join(' ');
   const gente = (titulo, campo, nada) => { const l = D.reservas.filter(r => r.estado === 'confirmada' && r[campo] === hoy()); return [el('h2', { textContent: titulo }), l.length ? el('ul', { className: 'dos' }, l.map(r => el('li', {}, el('span', { className: 'fuerte', textContent: r.nombre + ' ' }), etiqueta(r.tipo)))) : el('p', { className: 'vacio', textContent: nada })]; };
   const hechas = [...D.consultas.filter(c => c.contestada), ...D.reservas.filter(r => r.hecha), ...(D.liberadas ?? []).filter(r => r.hecha)];
   const otras = noche.filter(c => c.tipo === 'resuelta');
-  return [el('h1', { textContent: `${new Date(D.ahora).getHours() < 12 ? 'Buen día' : 'Hola'}, ${D.duena}` }), el('p', { textContent: frase }),
+  return [el('h1', { textContent: `${new Date(D.ahora).getHours() < 12 ? 'Buen día' : 'Hola'}, ${D.duena}` }), el('p', { className: 'frase', textContent: frase }),
     el('div', { className: 'hoy' }, el('div', {},
       el('h2', { textContent: 'Para decidir' }), k ? el('ul', {}, p.map(filaPendiente)) : el('p', { className: 'vacio', textContent: 'Está todo al día.' }),
       hechas.length && [el('h2', { textContent: 'Ya resolviste' }), el('ul', { className: 'dos' }, hechas.map(x => el('li', {}, el('span', { className: 'fuerte', textContent: (x.nombre || 'Sin nombre') + '. ' }), x.hecha || 'Ya le contestaste.', x.contestada && el('div', { className: 'botones' }, boton('Todavía no le contesté', () => contestada(x, false), 'link')))))],

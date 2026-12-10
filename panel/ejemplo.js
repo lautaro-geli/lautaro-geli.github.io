@@ -12,8 +12,8 @@ export function ejemplo() {
   return {
     posada: 'Posada Quebrada', duena: 'Marta', ahora: +hoy, prendido: true,
     reservas: [
-      r('r1', 'matrimonial', 'Carolina Méndez', 11, 13, { estado: 'pre', tel: '0', personas: 2, vence: hora(0, 11, 40), consulta: 'carolina', sena: 'El asistente le mandó el link de Mercado Pago por la seña.' }),
-      r('r2', 'triple', 'Diego Sosa', 9, 12, { estado: 'pre', tel: '0', personas: 3, vence: hora(0, 13, 15), consulta: 'diego', sena: 'Prefiere transferir: le faltan los datos de tu cuenta.' }),
+      r('r1', 'matrimonial', 'Carolina Méndez', 11, 13, { estado: 'pre', tel: '0', personas: 2, vence: hora(0, 11, 40), consulta: 'carolina', total: 240000, seña: 72000, sena: 'El asistente le mandó el link de Mercado Pago por la seña.' }),
+      r('r2', 'triple', 'Diego Sosa', 9, 12, { estado: 'pre', tel: '0', personas: 3, vence: hora(0, 13, 15), consulta: 'diego', total: 450000, seña: 135000, sena: 'Prefiere transferir: le faltan los datos de tu cuenta.' }),
       r('r3', 'matrimonial', 'Familia Ortiz', 0, 3), r('r4', 'matrimonial', 'Laura Pinto', -2, 0), r('r5', 'twin', 'Tomás y Nacho', 1, 4),
       r('r6', 'familiar', 'Los Aguirre', 0, 5), r('r7', 'triple', 'Silvia Rey', 4, 7), r('r8', 'matrimonial', 'Emma Dubois', 2, 6), r('r9', 'twin', 'Hermanas Vega', 8, 11), r('r10', 'familiar', 'Gustavo Lima', 9, 13),
     ],

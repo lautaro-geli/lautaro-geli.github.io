@@ -5,7 +5,7 @@
   --matrimonial:#A8452F;--twin:#9A6500;--triple:#3F6E5C;--familiar:#6A4C9C}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;background:#fff;color:var(--tinta);font:400 18px/1.5 Asap,sans-serif}
+body{margin:0;background:#FFF9F4;color:var(--tinta);font:400 18px/1.5 Asap,sans-serif}
 h1,h2,h3,p,ul,ol,dl,dd{margin:0;padding:0}
 ul,ol{list-style:none}
 button,input{font:inherit;color:inherit}
@@ -21,6 +21,7 @@ nav a[aria-current]{background:#fff;font-weight:600;border-color:var(--adobe)}
 .cerro{display:none}
 #aviso{padding:.4rem 1.25rem;background:var(--tinta);color:#fff;font-size:17px}
 #aviso:empty{display:none}
+#aviso.suave{background:none;color:#5B5870;font-size:16px;padding:.5rem 1.25rem 0}
 #aviso button{background:none;border:0;padding:.3rem 0;margin-left:.75rem;text-decoration:underline}
 main{padding:1.25rem 1.25rem 7rem}
 h1{font:700 1.6rem/1.2 Sansita,serif;text-wrap:balance;max-width:34ch}
@@ -38,6 +39,14 @@ h3{font:600 1.3rem/1.35 Asap,sans-serif}
 @media(hover:hover){.botones>:not(.link):hover{background:var(--tinta);border-color:var(--tinta);color:#fff}}
 .dos li{padding:.55rem 0;border-bottom:1px solid var(--linea)}
 .lado-hoy{margin-top:2rem}
+.frase{font-size:1.15rem;max-width:52ch;margin-top:.3rem}
+.pend{background:#fff;border:1px solid var(--linea);border-left:6px solid var(--c,var(--sol));border-radius:4px;padding:1rem 1rem 1.1rem;margin-bottom:.9rem}
+.pend.p-resp{--c:#D9772E}
+.pend h3{font-size:1.35rem}
+.que{color:#5B5870;font-size:16px;margin-bottom:.2rem}
+.vence{font-weight:600;margin-top:.3rem}
+.vence.urge{color:#A3341C}
+.botones .link{padding-inline:0}
 .vacio{padding:.6rem 0}
 
 label{font-weight:600;display:block}
