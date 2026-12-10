@@ -64,7 +64,11 @@ h3{font:600 1.3rem/1.35 Asap,sans-serif}
 .vacio{padding:.6rem 0}
 
 label{font-weight:600;display:block}
-input{width:100%;min-height:48px;padding:.5rem .75rem;border:2px solid var(--tinta);border-radius:6px;background:var(--carta)}
+input,select{width:100%;min-height:48px;padding:.5rem .75rem;border:2px solid var(--tinta);border-radius:6px;background:var(--carta);font:inherit;color:inherit}
+#cargar label{margin-top:.8rem}
+#cargar .fechas{margin-top:0;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+#cargar input{min-width:0}
+#cargar .error:empty{display:none}
 .buscar{max-width:34rem;margin-top:1rem}
 .consulta{display:grid;grid-template-columns:3.6rem 1fr;width:100%;min-height:48px;padding:.8rem 0;border:0;border-bottom:1px solid var(--linea);background:none;text-align:left}
 .consulta time{font-variant-numeric:tabular-nums}

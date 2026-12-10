@@ -143,7 +143,7 @@ function vistaHoy() {
   const frase = [n === 0 ? 'Anoche no escribió nadie.' : n === 1 ? 'Anoche escribió una persona y el asistente la atendió.' : `Anoche escribieron ${num(n)} personas y el asistente las atendió a todas.`,
     pres.length ? `Dejó ${pres.length === 1 ? 'una habitación pre-reservada' : `${num(pres.length)} habitaciones pre-reservadas`}${plataPre ? ` por ${plata(plataPre)}` : ''}.` : '',
     k === 0 ? 'No queda nada por decidir.' : k === 1 ? 'Te queda una cosa para decidir.' : `Te quedan ${num(k)} cosas para decidir.`].filter(Boolean).join(' ');
-  const gente = (titulo, campo, nada) => { const l = D.reservas.filter(r => r.estado === 'confirmada' && r[campo] === hoy()); return [el('h2', { textContent: titulo }), l.length ? el('ul', { className: 'dos' }, l.map(r => el('li', {}, el('span', { className: 'fuerte', textContent: r.nombre + ' ' }), etiqueta(r.tipo)))) : el('p', { className: 'vacio', textContent: nada })]; };
+  const gente = (titulo, campo, nada) => { const l = D.reservas.filter(r => r.estado === 'confirmada' && r.origen !== 'bloqueo' && r[campo] === hoy()); return [el('h2', { textContent: titulo }), l.length ? el('ul', { className: 'dos' }, l.map(r => el('li', {}, el('span', { className: 'fuerte', textContent: r.nombre + ' ' }), etiqueta(r.tipo)))) : el('p', { className: 'vacio', textContent: nada })]; };
   const hechas = [...D.consultas.filter(c => c.contestada), ...D.reservas.filter(r => r.hecha), ...(D.liberadas ?? []).filter(r => r.hecha)];
   const otras = noche.filter(c => c.tipo === 'resuelta');
   return [el('h1', { textContent: `${new Date(D.ahora).getHours() < 12 ? 'Buen día' : 'Hola'}, ${D.duena}` }), el('p', { className: 'frase', textContent: frase }),
@@ -168,9 +168,9 @@ async function hacer(accion, extra, despues) {
   finally { ocupado = false; document.body.ariaBusy = 'false'; }
 }
 const ids = r => ({ id: r.id, tipo: r.tipo });
-const confirmar = r => preguntar({ titulo: `¿Confirmás a ${r.nombre}?`, texto: `${TIPOS[r.tipo]}, ${estadia(r)}. ${r.sena || 'Fijate antes si entró la seña.'}`, nota: 'En el calendario queda ocupada. Después le avisás por WhatsApp.',
+const confirmar = r => preguntar({ titulo: `¿Confirmás a ${r.nombre}?`, texto: `${TIPOS[r.tipo]}, ${estadia(r)}. ${r.sena || 'Fijate antes si entró la seña.'}`, nota: 'Queda ocupada: el asistente ya no la ofrece. Después le avisás por WhatsApp.',
   botones: [['Confirmar', () => hacer('confirmar', ids(r), () => { r.estado = 'confirmada'; r.avisar = 'confirmada'; }), 'si'], ['Todavía no']] });
-const liberar = r => preguntar({ titulo: `¿${pila(r)} ya pagó la seña?`, texto: 'Si liberás la habitación, otra persona la puede reservar y no se puede deshacer. Si no sabés si pagó, fijate antes en tu cuenta.',
+const liberar = r => preguntar({ titulo: `¿${pila(r)} ya pagó la seña?`, texto: 'Si liberás la habitación, el asistente la vuelve a ofrecer y no se puede deshacer. Si no sabés si pagó, fijate antes en tu cuenta.',
   botones: [['Ya pagó o no sé: dejarla guardada', null, 'si'], ['No pagó: liberar la habitación', () => hacer('liberar', ids(r), () => { D.reservas = D.reservas.filter(x => x !== r); r.avisar = 'liberada'; D.liberadas.push(r); })]] });
 const avisado = r => hacer('avisado', { id: r.id }, () => { r.hecha = r.avisar === 'confirmada' ? 'Confirmada y avisada.' : 'Habitación liberada y avisada.'; r.avisar = null; });
 const contestada = (c, si) => hacer('contestada', { id: c.id, si }, () => { c.contestada = si; });
@@ -245,7 +245,7 @@ function vistaLugar() {
         return el('li', { className: 'tipo-lugar' + (quedan === 0 ? ' lleno' : '') },
           el('div', {}, etiqueta(x.t), el('span', { className: 'cuanto', textContent: que })),
           x.rs.length ? el('p', { className: 'quien', textContent: (quedan === 0 ? 'La tienen ' : 'Ya están ') + x.rs.map(r => r.nombre + (r.estado === 'pre' ? ' (sin confirmar)' : '')).join(', ') + '.' }) : '',
-          quedan === 0 && pre ? el('p', { className: 'quien', textContent: 'Si una pre-reserva vence o la liberás, se desocupa.' }) : '');
+          quedan === 0 && pre ? el('p', { className: 'quien', textContent: 'Una pre-reserva vencida sigue ocupando hasta que la liberes.' }) : '');
       })),
       D.cuartos ? '' : el('p', { className: 'vacio', textContent: 'Para decirte cuántas quedan libres, pasanos cuántas habitaciones tenés de cada tipo.' }));
   };
@@ -277,7 +277,7 @@ function vistaCalendario() {
       return el('div', { className: 'reng cuarto' }, el('b', { textContent: TIPOS[t] }), barras);
     }));
   const agenda = el('div', { className: 'agenda' }, dias.map(d => {
-    const l = [...rs.filter(r => r.desde === d).map(r => ['Llega', r]), ...rs.filter(r => r.hasta === d).map(r => ['Se va', r])];
+    const l = [...rs.filter(r => r.desde === d).map(r => [r.origen === 'bloqueo' ? 'Se bloquea:' : 'Llega', r]), ...rs.filter(r => r.hasta === d).map(r => [r.origen === 'bloqueo' ? 'Se desbloquea:' : 'Se va', r])];
     return l.length && el('section', { className: 'dia' }, el('h3', { textContent: d === hoy() ? 'Hoy' : mayus(larga(d)) }), el('ul', {}, l.map(([q, r]) => el('li', {}, el('span', {}, q + ' ', el('b', { className: 'fuerte', textContent: r.nombre })), etiqueta(r.tipo), r.estado === 'pre' && el('span', { textContent: 'Sin confirmar' })))));
   }).filter(Boolean));
   if (!agenda.children.length) agenda.append(el('p', { className: 'vacio', textContent: 'No llega ni se va nadie en estos días.' }));
@@ -285,8 +285,40 @@ function vistaCalendario() {
   const origen = D.fuente === 'sistema'
     ? 'Acá ves lo que hizo el asistente: sus pre-reservas y lo que confirmaste. Si una habitación está libre o no, lo sigue diciendo tu sistema de reservas.'
     : 'Como no usás un sistema de reservas, este es tu calendario: lo que pre-reservó el asistente, lo que confirmaste y lo que cargues vos.';
-  return [el('h1', { textContent: 'Calendario' }), el('p', { className: 'origen', textContent: origen }), el('div', { className: 'paso' }, el('p', { textContent: `Del ${f(fecha(ini), { day: 'numeric', month: 'long' })} al ${f(fecha(mas(ini, 13)), { day: 'numeric', month: 'long' })}.` }),
+  return [el('h1', { textContent: 'Calendario' }), el('p', { className: 'origen', textContent: origen }),
+    el('div', { className: 'botones' }, boton('Cargar una reserva', () => abrirCargar('a_mano'), 'si'), boton('Bloquear una habitación', () => abrirCargar('bloqueo'))), el('div', { className: 'paso' }, el('p', { textContent: `Del ${f(fecha(ini), { day: 'numeric', month: 'long' })} al ${f(fecha(mas(ini, 13)), { day: 'numeric', month: 'long' })}.` }),
     el('div', { className: 'botones' }, corrida > 0 && boton('Anteriores', ir(-14)), corrida < 84 && boton('Siguientes', ir(14)))), grilla, el('p', { className: 'grilla', textContent: 'Las de borde cortado están sin confirmar.' }), agenda];
+}
+
+/* ---------- cargar a mano o bloquear ---------- */
+function abrirCargar(origen) {
+  const bloqueo = origen === 'bloqueo', d = $('cargar'), err = el('p', { className: 'error', role: 'alert' });
+  const desde = el('input', { id: 'c-desde', type: 'date', value: hoy(), min: mas(hoy(), -1), required: true });
+  const hasta = el('input', { id: 'c-hasta', type: 'date', value: mas(hoy(), 1), min: hoy(), required: true });
+  const tipo = el('select', { id: 'c-tipo' }, Object.entries(TIPOS).map(([v, t]) => el('option', { value: v, textContent: t })));
+  const nombre = el('input', { id: 'c-nombre', type: 'text', required: !bloqueo, autocomplete: 'off', maxLength: 80 });
+  const tel = el('input', { id: 'c-tel', type: 'tel', autocomplete: 'off', maxLength: 30 });
+  let avisado = false;
+  const form = el('form', { onsubmit: async e => {
+    e.preventDefault(); err.textContent = '';
+    if (!(hasta.value > desde.value)) { err.textContent = bloqueo ? 'El "hasta" tiene que ser después del "desde".' : 'La salida tiene que ser después de la llegada.'; return; }
+    const x = libres(desde.value, hasta.value).find(y => y.t === tipo.value), quedan = x.total == null ? null : x.total - x.usadas;
+    if (quedan !== null && quedan < 1 && !avisado) { avisado = true; err.textContent = `Según Mi posada no te queda ninguna ${TIPOS[tipo.value].toLowerCase()} libre esas noches. Si igual la querés cargar, tocá Guardar otra vez.`; return; }
+    const r = { tipo: tipo.value, desde: desde.value, hasta: hasta.value, nombre: nombre.value.trim() || (bloqueo ? 'Bloqueada' : ''), tel: tel.value.replace(/\D/g, ''), estado: 'confirmada', origen };
+    d.close();
+    await hacer('cargar', r, () => { if (!real) D.reservas.push({ ...r, id: 'm' + Date.now() }); });
+    if (real) cargar();
+  } },
+    el('h2', { textContent: bloqueo ? 'Bloquear una habitación' : 'Cargar una reserva' }),
+    el('p', { textContent: bloqueo ? 'Para arreglos, uso propio o lo que sea: el asistente no la ofrece esas noches.' : 'Las que tomaste vos por teléfono, en persona o por otro lado. El asistente ya no ofrece esa habitación.' }),
+    el('label', { for: 'c-tipo', textContent: 'Habitación' }), tipo,
+    el('div', { className: 'fechas' }, el('div', {}, el('label', { for: 'c-desde', textContent: bloqueo ? 'Desde' : 'Llega' }), desde), el('div', {}, el('label', { for: 'c-hasta', textContent: bloqueo ? 'Hasta' : 'Se va' }), hasta)),
+    el('label', { for: 'c-nombre', textContent: bloqueo ? 'Motivo (si querés)' : 'Nombre' }), nombre,
+    !bloqueo && [el('label', { for: 'c-tel', textContent: 'Teléfono (si querés)' }), tel],
+    err,
+    el('div', { className: 'botones' }, el('button', { className: 'si', textContent: 'Guardar' }), boton('Cancelar', () => d.close())));
+  d.replaceChildren(form);
+  d.showModal(); tipo.focus();
 }
 
 /* ---------- números ---------- */

@@ -66,13 +66,13 @@ async function datos() {
     rest('GET', `posadas?select=nombre,duena,fuente,prendido,precios,sabe&id=eq.${posadaId}`, null, true),
     rest('GET', `habitaciones?select=tipo,cantidad&${id}`),
     rest('GET', `consultas?select=id,inicio,nombre,telefono,tipo_consulta,resumen,respondida&${id}&inicio=gte.${q(desde)}&order=inicio.desc&limit=500`),
-    rest('GET', `reservas?select=id,consulta_id,tipo,nombre,telefono,personas,desde,hasta,estado,vence,total,sena,nota_sena,avisado,cambiada&${id}&hasta=gte.${hace30}&order=desde`),
+    rest('GET', `reservas?select=id,consulta_id,tipo,nombre,telefono,personas,desde,hasta,estado,vence,total,sena,nota_sena,avisado,cambiada,origen&${id}&hasta=gte.${hace30}&order=desde`),
   ]);
   const tel = t => (t || '').replace(/\D/g, '');
-  const hoy = new Date().toISOString().slice(0, 10);
+  const hoy = new Date().toLocaleDateString('en-CA'); // fecha local, no UTC
   const reserva = x => ({
     id: x.id, tipo: x.tipo, nombre: x.nombre, desde: x.desde, hasta: x.hasta, estado: x.estado, tel: tel(x.telefono), personas: x.personas,
-    vence: x.vence ? Date.parse(x.vence) : null, consulta: x.consulta_id, total: x.total, seña: x.sena, sena: x.nota_sena,
+    vence: x.vence ? Date.parse(x.vence) : null, consulta: x.consulta_id, origen: x.origen, total: x.total, seña: x.sena, sena: x.nota_sena,
     avisar: !x.avisado && x.consulta_id && x.estado !== 'pre' ? x.estado : null,
     hecha: x.avisado && x.cambiada?.slice(0, 10) === hoy ? (x.estado === 'confirmada' ? 'Confirmada y avisada.' : 'Habitación liberada y avisada.') : null,
   });
@@ -96,6 +96,7 @@ export async function pedir(accion, extra = {}) {
     case 'liberar': return cambiar('reservas', { estado: 'liberada', cambiada: ahora });
     case 'avisado': return cambiar('reservas', { avisado: true });
     case 'contestada': return cambiar('consultas', { respondida: !!extra.si });
+    case 'cargar': return rest('POST', 'reservas', { posada_id: posadaId, tipo: extra.tipo, nombre: extra.nombre, telefono: extra.tel || null, desde: extra.desde, hasta: extra.hasta, estado: 'confirmada', origen: extra.origen });
     case 'pedido': return rest('POST', 'pedidos', { posada_id: posadaId, texto: extra.texto });
     default: throw Error('Acción desconocida.');
   }
