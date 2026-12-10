@@ -148,7 +148,11 @@ function escribir(x) {
 /* ---------- charla ---------- */
 async function abrirCharla(c) {
   $('quien').textContent = c.nombre || 'Sin nombre';
-  const poner = ch => $('mensajes').replaceChildren(...(ch.length ? ch : [['a', 'La charla está vacía.']]).map(([de, t]) => el('li', { className: de }, el('b', { textContent: de === 'h' ? (c.nombre ? pila(c) : 'Huésped') : 'El asistente' }), t)));
+  const poner = ch => $('mensajes').replaceChildren(...(ch.length ? ch : [['a', 'La charla está vacía.']]).map(([de, t]) => {
+    const m = /\[\[\s*PAGO\s*:?([^\]]*)\]\]/i.exec(t), monto = m && parseInt(m[1].replace(/\D/g, ''), 10);
+    return el('li', { className: de }, el('b', { textContent: de === 'h' ? (c.nombre ? pila(c) : 'Huésped') : 'El asistente' }), t.replace(/\[\[[^\]]*\]\]/g, '').trim(),
+      m && boton(`Pagar la seña con Mercado Pago${monto > 0 ? ` (${plata(monto)})` : ''}`, () => preguntar({ titulo: 'Acá el huésped paga la seña', texto: `En tu posada, este botón es un link de Mercado Pago: ${pila(c)} paga ${monto > 0 ? `los ${plata(monto)} de la seña` : 'la seña'} y la plata entra en tu cuenta. Cuando la ves, confirmás la reserva desde Hoy.`, nota: 'Esto es una demostración: no se cobra nada.', botones: [['Entendido', null, 'si']] }), 'pagar'));
+  }));
   $('mensajes').replaceChildren(el('li', { textContent: 'Buscando la charla…' }));
   if (!$('charla').open) { $('charla').showModal(); history.pushState({ charla: 1 }, ''); }
   $('charla').scrollTop = 0;
@@ -276,6 +280,12 @@ function dibujar() {
   $('main').replaceChildren(...[VISTAS[v]()].flat(4).filter(Boolean));
 }
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); instalar = e; if (location.hash === '#asistente') dibujar(); });
+$('instalar').hidden = !!(matchMedia('(display-mode: standalone)').matches || navigator.standalone);
+$('instalar').onclick = async () => {
+  if (instalar) { instalar.prompt(); await instalar.userChoice; instalar = null; return; }
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  preguntar({ titulo: 'Tenerlo como una app', texto: ios ? 'En Safari, tocá el botón Compartir (el cuadrado con la flecha para arriba) y después "Agregar a inicio".' : 'En Chrome, tocá los tres puntos de arriba a la derecha y después "Agregar a la pantalla principal" o "Instalar app".', nota: 'Te queda un ícono en el celular, como WhatsApp, y se abre directo en el panel.', botones: [['Listo', null, 'si']] });
+};
 const comoApp = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
 function bloqueApp() {
   if (comoApp()) return null;
