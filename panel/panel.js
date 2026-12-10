@@ -32,6 +32,30 @@ let clave = guardado.get();
 const sesion = { get: () => { try { return localStorage.getItem('panel-cuenta'); } catch { return null; } }, set: v => { try { v ? localStorage.setItem('panel-cuenta', v) : localStorage.removeItem('panel-cuenta'); } catch {} } };
 let cuenta = sesion.get(), periodo = 30;
 
+/* ---------- cómo se ve ---------- */
+const COLORES = { violeta: ['Violeta', '#38347A'], verde: ['Verde', '#2F5D4C'], terracota: ['Terracota', '#9A3A22'], azul: ['Azul', '#1F4E79'] };
+const aspecto = (() => { try { return JSON.parse(localStorage.getItem('mi-posada-aspecto')) || {}; } catch { return {}; } })();
+const oscuroSistema = matchMedia('(prefers-color-scheme: dark)');
+function aplicarAspecto() {
+  const r = document.documentElement, oscuro = aspecto.tema === 'oscuro' || (aspecto.tema === 'sistema' && oscuroSistema.matches);
+  r.dataset.tema = oscuro ? 'oscuro' : 'claro';
+  aspecto.color && aspecto.color !== 'violeta' ? r.dataset.color = aspecto.color : delete r.dataset.color;
+  aspecto.letra === 'grande' ? r.dataset.letra = 'grande' : delete r.dataset.letra;
+  document.querySelector('meta[name=theme-color]').content = oscuro ? '#2B2236' : '#FFE3CF';
+}
+function cambiarAspecto(k, v) { aspecto[k] = v; try { localStorage.setItem('mi-posada-aspecto', JSON.stringify(aspecto)); } catch {} aplicarAspecto(); dibujar(); }
+oscuroSistema.addEventListener('change', () => { if (aspecto.tema === 'sistema') aplicarAspecto(); });
+aplicarAspecto();
+function bloqueAspecto() {
+  const grupo = (titulo, k, ops, actual) => [el('h3', { textContent: titulo }), el('div', { className: 'botones', role: 'group', ariaLabel: titulo },
+    ops.map(([v, t, m]) => el('button', { type: 'button', ariaPressed: String(actual === v), onclick: () => cambiarAspecto(k, v) }, m && el('span', { className: 'muestra', style: `--m:${m}`, ariaHidden: 'true' }), t)))];
+  return [el('h2', { textContent: 'Cómo se ve' }), el('div', { className: 'aspecto' },
+    grupo('Colores', 'tema', [['claro', 'De día'], ['oscuro', 'De noche'], ['sistema', 'Como el celular']], aspecto.tema || 'claro'),
+    grupo('Tamaño de la letra', 'letra', [['normal', 'Normal'], ['grande', 'Más grande']], aspecto.letra || 'normal'),
+    grupo('Color de los botones', 'color', Object.entries(COLORES).map(([v, [t, m]]) => [v, t, m]), aspecto.color || 'violeta')),
+    el('p', { className: 'quien', textContent: 'Queda guardado en este celular o esta compu.' })];
+}
+
 /* ---------- datos ---------- */
 async function pedir(accion, extra = {}) {
   const c = new AbortController(), t = setTimeout(() => c.abort(), 45000);
@@ -352,7 +376,7 @@ function vistaAsistente() {
       el('h2', { textContent: 'Los últimos 30 días' }), el('p', { textContent: `Contestó ${mes.length} ${mes.length === 1 ? 'consulta' : 'consultas'}. ${noche} llegaron entre las 22 y las 8.` }), el('p', { textContent: `Pre-reservas: ${pre}. Te pasó a vos: ${der}.` }),
       el('h2', { textContent: 'Precios por noche' }), el('form', { onsubmit: guardar }, el('table', {}, el('thead', {}, el('tr', {}, el('th', { textContent: 'Habitación' }), el('th', { textContent: 'Baja' }), el('th', { textContent: 'Alta' }))), el('tbody', {}, filas.map(x => el('tr', {}, el('th', { textContent: x.p[0], scope: 'row' }), el('td', {}, x.b), el('td', {}, x.a))))), !real && el('div', { className: 'botones' }, el('button', { className: 'si', textContent: 'Guardar precios' }))), cambio),
     el('div', {}, el('h2', { textContent: 'Qué le dice a la gente' }), el('dl', {}, D.sabe.map(([k, v]) => [el('dt', { textContent: k }), el('dd', { textContent: v })])), bloqueApp(),
-      el('h2', { textContent: 'Tu cuenta' }), el('p', { textContent: `${D.posada}. Entraste como ${D.duena}.` }), el('div', { className: 'botones' }, boton('Salir', salir))))];
+      bloqueAspecto(), el('h2', { textContent: 'Tu cuenta' }), el('p', { textContent: `${D.posada}. Entraste como ${D.duena}.` }), el('div', { className: 'botones' }, boton('Salir', salir))))];
 }
 
 /* ---------- navegación ---------- */
